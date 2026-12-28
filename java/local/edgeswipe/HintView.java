@@ -8,7 +8,7 @@ import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.animation.OvershootInterpolator;
 
-/** 指を離すと何が起きるかを、丸いアイコンで見せる。何を見せるかはRustが決める。 */
+/** 指を離すと何が起きるかを、丸いアイコンで見せる。何を見せるかは Tracker が決める。 */
 final class HintView extends View {
     private static final int SHORT_COLOR = 0xFF202124;
     private static final int LONG_COLOR = 0xFF1A73E8;
@@ -22,7 +22,7 @@ final class HintView extends View {
     private final ValueAnimator pop = ValueAnimator.ofFloat(0.75f, 1f).setDuration(160);
     private final ValueAnimator fade = ValueAnimator.ofFloat(1f, 0f).setDuration(140);
 
-    private long area;
+    private Area area;
     private boolean needsPlacing;
     private boolean showing;
     private int action;
@@ -47,7 +47,7 @@ final class HintView extends View {
     }
 
     /** 新しいスワイプの表示位置を決める。実際に移すのは、表示が必要になってから。 */
-    void prepare(long area) {
+    void prepare(Area area) {
         showing = false;
         fade.cancel();
         setVisibility(GONE);
@@ -59,7 +59,7 @@ final class HintView extends View {
 
     boolean needsPlacing() { return needsPlacing; }
 
-    long area() { return area; }
+    Area area() { return area; }
 
     void show(int action, int depth, boolean armed, boolean longPull) {
         if (action <= 0 || action >= ICONS.length) return;
@@ -87,7 +87,7 @@ final class HintView extends View {
         float y = getHeight() / 2f;
         // 横長の領域は左右の端、縦長の領域は下端のもの
         if (getWidth() < getHeight()) y = getHeight() - depth;
-        else if (area >>> 48 == 0) x = depth;
+        else if (area.x() == 0) x = depth;
         else x = getWidth() - depth;
 
         float strength = (armed ? 1f : 0.45f) * (showing ? 1f : (float) fade.getAnimatedValue());

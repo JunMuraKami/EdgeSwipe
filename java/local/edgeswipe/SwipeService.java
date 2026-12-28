@@ -25,12 +25,11 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityWindowInfo;
 
 /**
- * Androidとの受け渡しだけを行う。判定と配置の計算はRust(Core)が行う。
+ * Androidとの受け渡しを行う。判定は Tracker、配置の計算は Area が行う。
  * このクラスはシステム設定を読み書きしない。
  */
 public final class SwipeService extends AccessibilityService implements DisplayManager.DisplayListener {
-    /** Rust側の LONG_HOLD_MS より少し長くする。 */
-    private static final long RECHECK_MS = 135;
+    private static final Zone[] ZONES = Zone.values();
 
     private static SwipeService instance;
     private WindowManager windows;
@@ -40,7 +39,8 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     private HintView hint;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable recheck;
-    private final long[] placed = new long[16];
+    private final Area[] placed = new Area[ZONES.length];
+    private final Tracker[] trackers = new Tracker[ZONES.length];
     private int keyboardTop = -1;
     private boolean fullscreen;
     private boolean statusBarSeen;
@@ -61,14 +61,15 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         windows = getSystemService(WindowManager.class);
         displays = getSystemService(DisplayManager.class);
         keyguard = getSystemService(KeyguardManager.class);
-        zones = new View[Core.zoneCount()];
+        zones = new View[ZONES.length];
         for (int i = 0; i < zones.length; i++) {
+            trackers[i] = new Tracker(ZONES[i]);
             zones[i] = createZone(i);
             windows.addView(zones[i], params(i));
         }
         hint = new HintView(this);
         hint.setVisibility(View.GONE);
-        windows.addView(hint, hintParams(0));
+        windows.addView(hint, hintParams(new Area(0, 0, 1, 1)));
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_USER_PRESENT);
@@ -98,7 +99,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     private void onZoneTouch(int index, View view, MotionEvent e) {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             Point size = displaySize();
-            hint.prepare(Core.hint(index, e.getRawX(), e.getRawY(), size.x, size.y, density()));
+            hint.prepare(Area.hint(ZONES[index], e.getRawX(), e.getRawY(), size.x, size.y, density()));
         }
         handle(index, view, e.getActionMasked(), e.getRawX(), e.getRawY(), e.getEventTime());
     }
@@ -108,28 +109,21 @@ public final class SwipeService extends AccessibilityService implements DisplayM
             handler.removeCallbacks(recheck);
             recheck = null;
         }
-        long result = Core.touch(index, event, x, y, time, density(), fullscreen);
-        if ((result & Core.PENDING) != 0) {
+        Tracker tracker = trackers[index];
+        tracker.onTouch(event, x, y, time, density(), fullscreen);
+        if (tracker.pending) {
             // 指が止まるとイベントが来ないので、時間が来たら同じ位置で判定し直す
             recheck = () -> handle(index, view, MotionEvent.ACTION_MOVE, x, y, SystemClock.uptimeMillis());
-            handler.postDelayed(recheck, RECHECK_MS);
+            handler.postDelayed(recheck, Tracker.LONG_HOLD_MS + 5);
         }
-        showHint(result);
-        if ((result & Core.HAPTIC) != 0) {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-        }
-        int action = (int) result & 0xff;
-        if (action != 0) performGlobalAction(action);
-    }
-
-    private void showHint(long result) {
-        int action = (int) (result >> 16) & 0xff;
-        if (action == 0) {
+        if (tracker.hintAction == Zone.Action.NONE) {
             hint.hide();
-            return;
+        } else {
+            if (hint.needsPlacing()) windows.updateViewLayout(hint, hintParams(hint.area()));
+            hint.show(tracker.hintAction, tracker.hintDepth, tracker.armed(), tracker.longPull());
         }
-        if (hint.needsPlacing()) windows.updateViewLayout(hint, hintParams(hint.area()));
-        hint.show(action, (int) (result >> 32), (result & Core.ARMED) != 0, (result & Core.LONG) != 0);
+        if (tracker.haptic) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        if (tracker.action != Zone.Action.NONE) performGlobalAction(tracker.action);
     }
 
     private float density() { return getResources().getDisplayMetrics().density; }
@@ -140,10 +134,10 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         return size;
     }
 
-    private long place(int index) {
+    private Area place(int index) {
         Point size = displaySize();
         int keyboard = keyboardTop < 0 ? 0 : Math.max(0, size.y - keyboardTop);
-        return Core.layout(index, size.x, size.y, keyboard, density());
+        return Area.touch(ZONES[index], size.x, size.y, keyboard, density());
     }
 
     private WindowManager.LayoutParams params(int index) {
@@ -152,21 +146,21 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     }
 
     /** 操作中のアイコン用。タッチは受け取らず、下の画面へ通す。 */
-    private WindowManager.LayoutParams hintParams(long area) {
+    private WindowManager.LayoutParams hintParams(Area area) {
         return overlay(area, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, "EdgeSwipe hint");
     }
 
-    private WindowManager.LayoutParams overlay(long r, int extraFlags, String title) {
+    private WindowManager.LayoutParams overlay(Area area, int extraFlags, String title) {
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
-                (int) (r >> 16) & 0xffff, (int) r & 0xffff,
+                area.w(), area.h(),
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | extraFlags,
                 PixelFormat.TRANSPARENT);
         p.gravity = Gravity.TOP | Gravity.LEFT;
-        p.x = (int) (r >> 48) & 0xffff;
-        p.y = (int) (r >> 32) & 0xffff;
+        p.x = area.x();
+        p.y = area.y();
         p.setFitInsetsTypes(0);
         p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         p.setTitle(title);
@@ -176,7 +170,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     private void relayout() {
         if (zones == null) return;
         for (int i = 0; i < zones.length; i++) {
-            if (place(i) != placed[i]) windows.updateViewLayout(zones[i], params(i));
+            if (!place(i).equals(placed[i])) windows.updateViewLayout(zones[i], params(i));
         }
     }
 
