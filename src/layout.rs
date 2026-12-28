@@ -1,5 +1,5 @@
 //! 帯の位置と大きさの計算。
-use crate::config::{Edge, Zone};
+use crate::config::{Edge, Zone, HINT_DEPTH_DP, HINT_WIDTH_DP};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Rect {
@@ -31,6 +31,18 @@ pub fn place(zone: &Zone, w: i32, h: i32, keyboard: i32, density: f32) -> Rect {
             let (x, len) = span(w, limit, dp(24.0));
             Rect { x, y: h - zone.thickness, w: len, h: zone.thickness }
         }
+    }
+}
+
+/// 操作中のアイコンを描く領域。触れた位置に合わせ、画面からはみ出さないようにする。
+pub fn hint(zone: &Zone, x: f32, y: f32, w: i32, h: i32, density: f32) -> Rect {
+    let width = (HINT_WIDTH_DP * density) as i32;
+    let depth = (HINT_DEPTH_DP * density) as i32;
+    let along = |pos: f32, total: i32| (pos as i32 - width / 2).clamp(0, (total - width).max(0));
+    match zone.edge {
+        Edge::Left => Rect { x: 0, y: along(y, h), w: depth.min(w), h: width },
+        Edge::Right => Rect { x: (w - depth).max(0), y: along(y, h), w: depth.min(w), h: width },
+        Edge::Bottom => Rect { x: along(x, w), y: (h - depth).max(0), w: width, h: depth.min(h) },
     }
 }
 

@@ -95,9 +95,55 @@ fn jni_entry_points() {
     assert_eq!([(p >> 48) & 0xffff, (p >> 32) & 0xffff, (p >> 16) & 0xffff, p & 0xffff], [1179, 1240, 21, 1286]);
     let touch = |z, a, x, t| Java_local_edgeswipe_Core_touch(NULL, NULL, z, a, x, 0.0, t, D, 0);
     assert_eq!(touch(0, 0, 0.0, 0), 0);
-    assert_eq!(touch(0, 2, 100.0, 10), HAPTIC);
+    // 端から100+64dp、短い動作(戻る)が有効
+    assert_eq!(touch(0, 2, 100.0, 10), HAPTIC | ARMED | 1 << 16 | 292 << 32);
     assert_eq!(touch(0, 5, 100.0, 15), 0); // 2本目の指は無視
     assert_eq!(touch(0, 1, 100.0, 20), 1);
     assert_eq!(touch(-1, 0, 0.0, 0) | touch(9, 0, 0.0, 0), 0);
     assert_eq!(Java_local_edgeswipe_Core_layout(NULL, NULL, -1, 1, 1, 0, D), 0);
+}
+
+#[test]
+fn hint_always_matches_result() {
+    for (i, z) in ZONES.iter().enumerate() {
+        let at = |d: f32| match i { 0 => (d, 2000.0), 1 => (1200.0 - d, 2000.0), _ => (600.0, 2670.0 - d) };
+        // いろいろな距離と時間で、離す直前の表示と実行される動作を比べる
+        for far in (0..700).step_by(7) {
+            for hold in [0, 100, 130, 131, 400] {
+                let mut t = Tracker::new();
+                let (x, y) = at(0.0);
+                t.on_touch(z, Phase::Down, x, y, 0, D, false);
+                let (x, y) = at(far as f32);
+                t.on_touch(z, Phase::Move, x, y, 10, D, false);
+                let last = t.on_touch(z, Phase::Move, x, y, 10 + hold, D, false);
+                let up = t.on_touch(z, Phase::Up, x, y, 9999, D, false);
+                let shown = last.hint.filter(|h| h.armed).map(|h| h.action);
+                assert_eq!(shown, up.action, "zone {i} far {far} hold {hold}");
+                assert_eq!(up.hint, None);
+            }
+        }
+    }
+}
+
+#[test]
+fn still_finger_switches_after_recheck() {
+    let mut t = Tracker::new();
+    let z = &ZONES[2];
+    t.on_touch(z, Phase::Down, 600.0, 2660.0, 0, D, false);
+    let a = t.on_touch(z, Phase::Move, 600.0, 2300.0, 10, D, false);
+    assert!(a.pending && a.hint.unwrap().action == Action::Home);
+    let b = t.on_touch(z, Phase::Move, 600.0, 2300.0, 150, D, false);
+    assert!(!b.pending && b.haptic && b.hint.unwrap().action == Action::Recents);
+}
+
+#[test]
+fn hint_area_stays_on_screen() {
+    for (w, h) in [(1200, 2670), (2670, 1200)] {
+        for z in &ZONES {
+            for (x, y) in [(0.0, 0.0), (w as f32, h as f32), (600.0, 1100.0)] {
+                let r = layout::hint(z, x, y, w, h, 3.25);
+                assert!(r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h && r.w > 0 && r.h > 0, "{r:?}");
+            }
+        }
+    }
 }

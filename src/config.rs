@@ -46,6 +46,16 @@ pub const LONG_DP: f32 = 102.0;
 /// 長いスワイプの距離に達してから切り替わるまでの時間(ms)
 pub const LONG_HOLD_MS: i64 = 130;
 
+/// 操作中のアイコンを出し始める距離(dp)
+pub const HINT_FROM_DP: f32 = 8.0;
+/// 指からアイコンの中心までの距離(dp)。指で隠れないよう、先に出す。
+pub const HINT_AHEAD_DP: f32 = 64.0;
+/// アイコンを描く領域の幅と奥行き(dp)
+pub const HINT_WIDTH_DP: f32 = 80.0;
+pub const HINT_DEPTH_DP: f32 = 320.0;
+/// アイコンの中心から領域の端までに残す余白(dp)
+pub const HINT_MARGIN_DP: f32 = 32.0;
+
 /// 全画面表示中は、1回目のスワイプでは動作させない。
 pub const FULLSCREEN_GUARD: bool = true;
 pub const GUARD_DP: f32 = 16.0;

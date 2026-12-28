@@ -13,6 +13,7 @@ import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -28,11 +29,17 @@ import android.view.accessibility.AccessibilityWindowInfo;
  * このクラスはシステム設定を読み書きしない。
  */
 public final class SwipeService extends AccessibilityService implements DisplayManager.DisplayListener {
+    /** Rust側の LONG_HOLD_MS より少し長くする。 */
+    private static final long RECHECK_MS = 135;
+
     private static SwipeService instance;
     private WindowManager windows;
     private DisplayManager displays;
     private KeyguardManager keyguard;
     private View[] zones;
+    private HintView hint;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Runnable recheck;
     private final long[] placed = new long[16];
     private int keyboardTop = -1;
     private boolean fullscreen;
@@ -59,11 +66,14 @@ public final class SwipeService extends AccessibilityService implements DisplayM
             zones[i] = createZone(i);
             windows.addView(zones[i], params(i));
         }
+        hint = new HintView(this);
+        hint.setVisibility(View.GONE);
+        windows.addView(hint, hintParams(0));
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_USER_PRESENT);
         registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED);
-        displays.registerDisplayListener(this, new Handler(Looper.getMainLooper()));
+        displays.registerDisplayListener(this, handler);
         show(!keyguard.isKeyguardLocked());
         instance = this;
     }
@@ -86,37 +96,80 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     }
 
     private void onZoneTouch(int index, View view, MotionEvent e) {
-        int result = Core.touch(index, e.getActionMasked(), e.getRawX(), e.getRawY(), e.getEventTime(),
-                getResources().getDisplayMetrics().density, fullscreen);
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            Point size = displaySize();
+            hint.prepare(Core.hint(index, e.getRawX(), e.getRawY(), size.x, size.y, density()));
+        }
+        handle(index, view, e.getActionMasked(), e.getRawX(), e.getRawY(), e.getEventTime());
+    }
+
+    private void handle(int index, View view, int event, float x, float y, long time) {
+        if (recheck != null) {
+            handler.removeCallbacks(recheck);
+            recheck = null;
+        }
+        long result = Core.touch(index, event, x, y, time, density(), fullscreen);
+        if ((result & Core.PENDING) != 0) {
+            // 指が止まるとイベントが来ないので、時間が来たら同じ位置で判定し直す
+            recheck = () -> handle(index, view, MotionEvent.ACTION_MOVE, x, y, SystemClock.uptimeMillis());
+            handler.postDelayed(recheck, RECHECK_MS);
+        }
+        showHint(result);
         if ((result & Core.HAPTIC) != 0) {
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
         }
-        int action = result & 0xff;
+        int action = (int) result & 0xff;
         if (action != 0) performGlobalAction(action);
     }
 
-    private long place(int index) {
+    private void showHint(long result) {
+        int action = (int) (result >> 16) & 0xff;
+        if (action == 0) {
+            hint.hide();
+            return;
+        }
+        if (hint.needsPlacing()) windows.updateViewLayout(hint, hintParams(hint.area()));
+        hint.show(action, (int) (result >> 32), (result & Core.ARMED) != 0, (result & Core.LONG) != 0);
+    }
+
+    private float density() { return getResources().getDisplayMetrics().density; }
+
+    private Point displaySize() {
         Point size = new Point();
         displays.getDisplay(Display.DEFAULT_DISPLAY).getRealSize(size);
+        return size;
+    }
+
+    private long place(int index) {
+        Point size = displaySize();
         int keyboard = keyboardTop < 0 ? 0 : Math.max(0, size.y - keyboardTop);
-        return Core.layout(index, size.x, size.y, keyboard, getResources().getDisplayMetrics().density);
+        return Core.layout(index, size.x, size.y, keyboard, density());
     }
 
     private WindowManager.LayoutParams params(int index) {
-        long r = placed[index] = place(index);
+        placed[index] = place(index);
+        return overlay(placed[index], 0, "EdgeSwipe " + index);
+    }
+
+    /** 操作中のアイコン用。タッチは受け取らず、下の画面へ通す。 */
+    private WindowManager.LayoutParams hintParams(long area) {
+        return overlay(area, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, "EdgeSwipe hint");
+    }
+
+    private WindowManager.LayoutParams overlay(long r, int extraFlags, String title) {
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
                 (int) (r >> 16) & 0xffff, (int) r & 0xffff,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | extraFlags,
                 PixelFormat.TRANSPARENT);
         p.gravity = Gravity.TOP | Gravity.LEFT;
         p.x = (int) (r >> 48) & 0xffff;
         p.y = (int) (r >> 32) & 0xffff;
         p.setFitInsetsTypes(0);
         p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
-        p.setTitle("EdgeSwipe " + index);
+        p.setTitle(title);
         return p;
     }
 
@@ -130,6 +183,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     private void show(boolean visible) {
         if (zones == null) return;
         for (View zone : zones) zone.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) hint.hide();
     }
 
     /** キーボードの位置だけを調べる。画面の文字や部品は読まない。 */
@@ -168,6 +222,10 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         if (instance == this) instance = null;
         if (zones == null) return;
         for (View zone : zones) if (zone != null && zone.getParent() != null) windows.removeViewImmediate(zone);
+        if (hint != null && hint.getParent() != null) windows.removeViewImmediate(hint);
+        handler.removeCallbacksAndMessages(null);
+        recheck = null;
+        hint = null;
         zones = null;
         unregisterReceiver(screen);
         displays.unregisterDisplayListener(this);

@@ -13,6 +13,20 @@ pub enum Phase {
 pub struct Outcome {
     pub action: Option<Action>,
     pub haptic: bool,
+    pub hint: Option<Hint>,
+    /// 長いスワイプの待ち時間中。指が止まっていても、あとで判定し直す必要がある。
+    pub pending: bool,
+}
+
+/// 操作中に見せる内容。指を離したときに実行される動作と必ず一致させる。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Hint {
+    pub action: Action,
+    /// 今離せば実行される
+    pub armed: bool,
+    pub long: bool,
+    /// 画面端からアイコンの中心まで(px)
+    pub depth: i32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -69,8 +83,16 @@ impl Tracker {
                 Outcome::default()
             }
             Phase::Move | Phase::Up => {
+                let before = self.selected;
                 let mut out = self.update(zone, x, y, now, density, fullscreen);
                 if phase == Phase::Up {
+                    // 表示がまだ短い動作なら、離した瞬間に長い動作へ変えない
+                    if self.selected == Selected::Long && before != Selected::Long {
+                        self.selected = Selected::Short;
+                        out.haptic = before == Selected::None;
+                    }
+                    out.hint = None;
+                    out.pending = false;
                     if !self.suppressed {
                         out.action = match self.selected {
                             Selected::None => None,
@@ -94,7 +116,7 @@ impl Tracker {
                 self.guard_opened = Some(now);
                 self.suppressed = true;
                 self.selected = Selected::None;
-                return Outcome { action: None, haptic: true };
+                return Outcome { haptic: true, ..Outcome::default() };
             }
         }
 
@@ -114,6 +136,13 @@ impl Tracker {
         };
         let haptic = next != self.selected && next != Selected::None;
         self.selected = next;
-        Outcome { action: None, haptic }
+        let long = next == Selected::Long;
+        let hint = (pulled > HINT_FROM_DP * density).then(|| Hint {
+            action: if long { zone.long } else { zone.short },
+            armed: next != Selected::None,
+            long,
+            depth: (pulled + HINT_AHEAD_DP * density).min((HINT_DEPTH_DP - HINT_MARGIN_DP) * density) as i32,
+        });
+        Outcome { action: None, haptic, hint, pending: !long && pulled > LONG_DP * density }
     }
 }
