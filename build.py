@@ -19,9 +19,10 @@ shutil.rmtree(OUT, ignore_errors=True)
 run("cargo", "test", "--quiet")
 run("cargo", "build", "--release", "--target", "aarch64-linux-android")
 run(BT / "aapt2.exe", "compile", "--dir", "res", "-o", OUT / "res.zip")
-run(BT / "aapt2.exe", "link", "-I", JAR, "--manifest", "AndroidManifest.xml", "-o", OUT / "base.apk", OUT / "res.zip")
+run(BT / "aapt2.exe", "link", "-I", JAR, "--manifest", "AndroidManifest.xml", "--java", OUT / "gen",
+    "-o", OUT / "base.apk", OUT / "res.zip")
 run(JDK / "bin/javac.exe", "-Xlint:all,-deprecation,-options", "-encoding", "UTF-8", "--release", "11", "-classpath", JAR,
-    "-d", OUT / "classes", *ROOT.glob("java/**/*.java"))
+    "-d", OUT / "classes", *ROOT.glob("java/**/*.java"), *OUT.glob("gen/**/*.java"))
 run(BT / "d8.bat", "--release", "--min-api", "33", "--lib", JAR, "--output", OUT, *OUT.glob("classes/**/*.class"))
 with zipfile.ZipFile(OUT / "base.apk", "a") as apk:
     apk.write(OUT / "classes.dex", "classes.dex", zipfile.ZIP_DEFLATED)

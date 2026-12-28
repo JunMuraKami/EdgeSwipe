@@ -1,4 +1,6 @@
 <resources>
     <string name="app_name">EdgeSwipe</string>
     <string name="description">画面の端からのスワイプで、戻る、ホーム、履歴、通知、クイック設定を操作します。画面の内容は読み取らず、キーボードの位置だけを確認します。</string>
+    <string name="tile_on">動作中</string>
+    <string name="tile_off">停止中・タップで起動</string>
 </resources>

@@ -25,9 +25,10 @@ import android.view.accessibility.AccessibilityWindowInfo;
 
 /**
  * Androidとの受け渡しだけを行う。判定と配置の計算はRust(Core)が行う。
- * システム設定は読み書きしない。
+ * このクラスはシステム設定を読み書きしない。
  */
 public final class SwipeService extends AccessibilityService implements DisplayManager.DisplayListener {
+    private static SwipeService instance;
     private WindowManager windows;
     private DisplayManager displays;
     private KeyguardManager keyguard;
@@ -36,6 +37,11 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     private int keyboardTop = -1;
     private boolean fullscreen;
     private boolean statusBarSeen;
+
+    /** 動作中のサービス。止まっていればnull。メインスレッドからだけ使う。 */
+    static SwipeService running() { return instance; }
+
+    void restart() { onServiceConnected(); }
 
     private final BroadcastReceiver screen = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -59,6 +65,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         registerReceiver(screen, filter, Context.RECEIVER_NOT_EXPORTED);
         displays.registerDisplayListener(this, new Handler(Looper.getMainLooper()));
         show(!keyguard.isKeyguardLocked());
+        instance = this;
     }
 
     private View createZone(int index) {
@@ -158,6 +165,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     }
 
     private void stop() {
+        if (instance == this) instance = null;
         if (zones == null) return;
         for (View zone : zones) if (zone != null && zone.getParent() != null) windows.removeViewImmediate(zone);
         zones = null;
