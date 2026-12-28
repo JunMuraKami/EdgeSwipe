@@ -7,27 +7,28 @@ record Area(int x, int y, int w, int h) {
     static final float HINT_DEPTH_DP = 320;
 
     /** 反応する帯。`keyboard` は画面下から隠れている高さで、左右の帯はその上に収める。 */
-    static Area touch(Zone zone, int w, int h, int keyboard, float density) {
+    static Area touch(Zone zone, Config config, int w, int h, int keyboard, float density) {
+        int thickness = config.get(zone.thickness);
         if (zone == Zone.BOTTOM) {
             // 横向きでは、短辺の1.4倍までに抑えて中央に置く
             int limit = w > h ? (int) (h * 1.4f) : w;
             int margin = Math.round(24 * density);
-            int length = length(zone, Math.min(w, limit), margin);
-            return new Area(start(zone, w, margin, length), h - zone.thickness, length, zone.thickness);
+            int length = length(zone, config, Math.min(w, limit), margin);
+            return new Area(start(zone, config, w, margin, length), h - thickness, length, thickness);
         }
         int usable = Math.max(0, h - Math.max(0, keyboard));
         int margin = Math.round(48 * density);
-        int length = length(zone, usable, margin);
-        int x = zone == Zone.LEFT ? 0 : w - zone.thickness;
-        return new Area(x, start(zone, usable, margin, length), zone.thickness, length);
+        int length = length(zone, config, usable, margin);
+        int x = zone == Zone.LEFT ? 0 : w - thickness;
+        return new Area(x, start(zone, config, usable, margin, length), thickness, length);
     }
 
-    private static int length(Zone zone, int total, int margin) {
-        return Math.max(0, total - margin * 2) * zone.length / 100;
+    private static int length(Zone zone, Config config, int total, int margin) {
+        return Math.max(0, total - margin * 2) * config.get(zone.length) / 100;
     }
 
-    private static int start(Zone zone, int total, int margin, int length) {
-        return margin + Math.max(0, total - margin * 2 - length) * zone.position / 100;
+    private static int start(Zone zone, Config config, int total, int margin, int length) {
+        return margin + Math.max(0, total - margin * 2 - length) * config.get(zone.position) / 100;
     }
 
     /** 操作中のアイコンを描く領域。触れた位置に合わせ、画面からはみ出さないようにする。 */

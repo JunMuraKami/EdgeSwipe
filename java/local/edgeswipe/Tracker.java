@@ -11,11 +11,6 @@ final class Tracker {
     static final int MOVE = 2;
     static final int CANCEL = 3;
 
-    /** 短い/長いスワイプとみなす距離(dp) */
-    static final float SHORT_DP = 24;
-    static final float LONG_DP = 102;
-    /** 長いスワイプの距離に達してから切り替わるまでの時間(ms) */
-    static final long LONG_HOLD_MS = 130;
     /** 全画面表示中は1回目を無視し、この時間内(ms)の次のスワイプで動作させる。 */
     static final float GUARD_DP = 16;
     static final long GUARD_WINDOW_MS = 2500;
@@ -40,6 +35,7 @@ final class Tracker {
     int hintDepth;
 
     private final Zone zone;
+    private Config config;
     private boolean active;
     private boolean suppressed;
     private float startX;
@@ -48,7 +44,12 @@ final class Tracker {
     private long guardOpened = -1;
     private int selected;
 
-    Tracker(Zone zone) { this.zone = zone; }
+    Tracker(Zone zone, Config config) {
+        this.zone = zone;
+        this.config = config;
+    }
+
+    void configure(Config config) { this.config = config; }
 
     /** 今離せば動作が実行されるか */
     boolean armed() { return selected != NOTHING; }
@@ -121,11 +122,11 @@ final class Tracker {
             case RIGHT -> -dx;
             case BOTTOM -> -dy;
         };
-        boolean far = pulled > LONG_DP * density;
+        boolean far = pulled > config.longDp() * density;
         if (far && longSince < 0) longSince = now;
         int next = NOTHING;
-        if (far && now - longSince > LONG_HOLD_MS) next = LONG;
-        else if (pulled > SHORT_DP * density) next = SHORT;
+        if (far && now - longSince > config.holdMs()) next = LONG;
+        else if (pulled > config.shortDp() * density) next = SHORT;
 
         haptic = next != selected && next != NOTHING;
         pending = far && next != LONG;

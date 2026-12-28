@@ -4,4 +4,5 @@
     android:accessibilityFlags="flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
     android:notificationTimeout="100"
+    android:settingsActivity="local.edgeswipe.SettingsActivity"
     android:description="@string/description" />

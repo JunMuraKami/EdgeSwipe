@@ -3,4 +3,27 @@
     <string name="description">画面の端からのスワイプで、戻る、ホーム、履歴、通知、クイック設定を操作します。画面の内容は読み取らず、キーボードの位置だけを確認します。</string>
     <string name="tile_on">動作中</string>
     <string name="tile_off">停止中・タップで起動</string>
+    <string name="status_on">動作中です。色の付いた帯がスワイプに反応します。</string>
+    <string name="status_off">停止中です。ユーザー補助でEdgeSwipeをオンにしてください。</string>
+    <string name="open_accessibility">ユーザー補助を開く</string>
+    <string name="left">左端</string>
+    <string name="right">右端</string>
+    <string name="bottom">下端</string>
+    <string name="thickness">太さ</string>
+    <string name="length">長さ</string>
+    <string name="position_vertical">高さの位置(0が上、100が下)</string>
+    <string name="position_horizontal">横の位置(0が左、100が右)</string>
+    <string name="sensitivity">感度</string>
+    <string name="short_distance">短いスワイプの距離(小さいほど敏感)</string>
+    <string name="long_distance">長いスワイプの距離</string>
+    <string name="hold_time">長いスワイプに切り替わるまでの時間</string>
+    <string name="value">%1$s: %2$s</string>
+    <string name="unit_px">%dpx</string>
+    <string name="unit_dp">%ddp</string>
+    <string name="unit_ms">%dミリ秒</string>
+    <string name="unit_percent">%d%%</string>
+    <string name="increase">%sを増やす</string>
+    <string name="decrease">%sを減らす</string>
+    <string name="reset">初期値に戻す</string>
+    <string name="reset_question">すべての設定を、Fluidから引き継いだ初期値に戻しますか?</string>
 </resources>

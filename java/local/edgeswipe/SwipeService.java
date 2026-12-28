@@ -6,7 +6,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Point;
 import android.graphics.Rect;
@@ -26,12 +28,17 @@ import android.view.accessibility.AccessibilityWindowInfo;
 
 /**
  * Androidとの受け渡しを行う。判定は Tracker、配置の計算は Area が行う。
- * このクラスはシステム設定を読み書きしない。
+ * システム設定は読み書きしない。
  */
 public final class SwipeService extends AccessibilityService implements DisplayManager.DisplayListener {
     private static final Zone[] ZONES = Zone.values();
 
+    private static final int PREVIEW_COLOR = 0x661A73E8;
+
     private static SwipeService instance;
+    private static boolean preview;
+    private SharedPreferences prefs;
+    private Config config;
     private WindowManager windows;
     private DisplayManager displays;
     private KeyguardManager keyguard;
@@ -48,6 +55,23 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     /** 動作中のサービス。止まっていればnull。メインスレッドからだけ使う。 */
     static SwipeService running() { return instance; }
 
+    /** 設定画面を開いている間、帯に色を付けて見えるようにする。 */
+    static void setPreview(boolean on) {
+        preview = on;
+        if (instance != null) instance.paintZones();
+    }
+
+    private void paintZones() {
+        for (View zone : zones) zone.setBackgroundColor(preview ? PREVIEW_COLOR : Color.TRANSPARENT);
+    }
+
+    // SharedPreferencesは弱参照で持つだけなので、フィールドに置いておく
+    private final SharedPreferences.OnSharedPreferenceChangeListener changed = (p, key) -> {
+        config = Prefs.load(p);
+        for (Tracker tracker : trackers) tracker.configure(config);
+        relayout();
+    };
+
     void restart() { onServiceConnected(); }
 
     private final BroadcastReceiver screen = new BroadcastReceiver() {
@@ -61,12 +85,16 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         windows = getSystemService(WindowManager.class);
         displays = getSystemService(DisplayManager.class);
         keyguard = getSystemService(KeyguardManager.class);
+        prefs = Prefs.open(this);
+        config = Prefs.load(prefs);
         zones = new View[ZONES.length];
         for (int i = 0; i < zones.length; i++) {
-            trackers[i] = new Tracker(ZONES[i]);
+            trackers[i] = new Tracker(ZONES[i], config);
             zones[i] = createZone(i);
             windows.addView(zones[i], params(i));
         }
+        paintZones();
+        prefs.registerOnSharedPreferenceChangeListener(changed);
         hint = new HintView(this);
         hint.setVisibility(View.GONE);
         windows.addView(hint, hintParams(new Area(0, 0, 1, 1)));
@@ -114,7 +142,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         if (tracker.pending) {
             // 指が止まるとイベントが来ないので、時間が来たら同じ位置で判定し直す
             recheck = () -> handle(index, view, MotionEvent.ACTION_MOVE, x, y, SystemClock.uptimeMillis());
-            handler.postDelayed(recheck, Tracker.LONG_HOLD_MS + 5);
+            handler.postDelayed(recheck, config.holdMs() + 5);
         }
         if (tracker.hintAction == Zone.Action.NONE) {
             hint.hide();
@@ -137,7 +165,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     private Area place(int index) {
         Point size = displaySize();
         int keyboard = keyboardTop < 0 ? 0 : Math.max(0, size.y - keyboardTop);
-        return Area.touch(ZONES[index], size.x, size.y, keyboard, density());
+        return Area.touch(ZONES[index], config, size.x, size.y, keyboard, density());
     }
 
     private WindowManager.LayoutParams params(int index) {
@@ -221,6 +249,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         recheck = null;
         hint = null;
         zones = null;
+        prefs.unregisterOnSharedPreferenceChangeListener(changed);
         unregisterReceiver(screen);
         displays.unregisterDisplayListener(this);
     }

@@ -5,6 +5,7 @@ import static local.edgeswipe.Zone.Action.*;
 /** 判定と配置のテスト。build.py から実行する。 */
 public final class BehaviorTest {
     private static final float D = 3; // 24dp=72px、102dp=306px、16dp=48px
+    private static final Config INIT = Config.INITIAL;
     private static int checks;
 
     public static void main(String[] args) {
@@ -16,6 +17,8 @@ public final class BehaviorTest {
         stillFingerSwitchesAfterRecheck();
         touchAreas();
         hintAreaStaysOnScreen();
+        settingsTakeEffect();
+        anySettingStaysSafe();
         System.out.println("tests OK: " + checks + " checks");
     }
 
@@ -44,14 +47,14 @@ public final class BehaviorTest {
     private static void actionsMatchBackup() {
         int[][] expected = {{BACK, QUICK_SETTINGS}, {BACK, NOTIFICATIONS}, {HOME, RECENTS}};
         for (Zone zone : Zone.values()) {
-            Tracker t = new Tracker(zone);
+            Tracker t = new Tracker(zone, INIT);
             equal(swipe(t, zone, 0, false, at(30, 10), at(100, 30)), expected[zone.ordinal()][0], zone + " short");
             equal(swipe(t, zone, 1000, false, at(320, 60), at(330, 250)), expected[zone.ordinal()][1], zone + " long");
         }
     }
 
     private static void thresholds() {
-        Tracker t = new Tracker(Zone.LEFT);
+        Tracker t = new Tracker(Zone.LEFT, INIT);
         equal(swipe(t, Zone.LEFT, 0, false, at(72, 10)), NONE, "24dpちょうど");
         equal(swipe(t, Zone.LEFT, 0, false, at(73, 10)), BACK, "24dp超え");
         equal(swipe(t, Zone.LEFT, 0, false, at(400, 10), at(500, 140)), BACK, "130msちょうど");
@@ -61,7 +64,7 @@ public final class BehaviorTest {
     }
 
     private static void cancelAndStrayEvents() {
-        Tracker t = new Tracker(Zone.LEFT);
+        Tracker t = new Tracker(Zone.LEFT, INIT);
         touch(t, Zone.LEFT, Tracker.UP, 900, 0, false);
         equal(t.action, NONE, "DOWNなしのUP");
         touch(t, Zone.LEFT, Tracker.DOWN, 0, 0, false);
@@ -74,7 +77,7 @@ public final class BehaviorTest {
     }
 
     private static void fullscreenNeedsSecondSwipe() {
-        Tracker t = new Tracker(Zone.BOTTOM);
+        Tracker t = new Tracker(Zone.BOTTOM, INIT);
         equal(swipe(t, Zone.BOTTOM, 10_000, true, at(200, 10), at(400, 300)), NONE, "全画面1回目");
         equal(swipe(t, Zone.BOTTOM, 11_000, true, at(200, 10)), HOME, "全画面2回目");
         equal(swipe(t, Zone.BOTTOM, 20_000, true, at(200, 10)), NONE, "時間切れ後");
@@ -85,7 +88,7 @@ public final class BehaviorTest {
         for (Zone zone : Zone.values()) {
             for (int far = 0; far < 700; far += 7) {
                 for (long hold : new long[] {0, 100, 130, 131, 400}) {
-                    Tracker t = new Tracker(zone);
+                    Tracker t = new Tracker(zone, INIT);
                     touch(t, zone, Tracker.DOWN, 0, 0, false);
                     touch(t, zone, Tracker.MOVE, far, 10, false);
                     touch(t, zone, Tracker.MOVE, far, 10 + hold, false);
@@ -99,27 +102,27 @@ public final class BehaviorTest {
     }
 
     private static void stillFingerSwitchesAfterRecheck() {
-        Tracker t = new Tracker(Zone.BOTTOM);
+        Tracker t = new Tracker(Zone.BOTTOM, INIT);
         touch(t, Zone.BOTTOM, Tracker.DOWN, 0, 0, false);
         touch(t, Zone.BOTTOM, Tracker.MOVE, 360, 10, false);
         equal(t.pending && t.hintAction == HOME, true, "待ち時間中はホーム");
-        touch(t, Zone.BOTTOM, Tracker.MOVE, 360, 10 + Tracker.LONG_HOLD_MS + 5, false);
+        touch(t, Zone.BOTTOM, Tracker.MOVE, 360, 10 + INIT.holdMs() + 5, false);
         equal(!t.pending && t.haptic && t.hintAction == RECENTS, true, "止めたままで履歴へ");
     }
 
     private static void touchAreas() {
         // Xiaomi 15で実測したFluidの帯(1200x2670、密度3.25)
-        equal(Area.touch(Zone.LEFT, 1200, 2670, 0, 3.25f), new Area(0, 1430, 47, 1084), "左");
-        equal(Area.touch(Zone.RIGHT, 1200, 2670, 0, 3.25f), new Area(1179, 1241, 21, 1273), "右");
-        equal(Area.touch(Zone.BOTTOM, 1200, 2670, 0, 3.25f), new Area(78, 2638, 1044, 32), "下");
+        equal(Area.touch(Zone.LEFT, INIT, 1200, 2670, 0, 3.25f), new Area(0, 1430, 47, 1084), "左");
+        equal(Area.touch(Zone.RIGHT, INIT, 1200, 2670, 0, 3.25f), new Area(1179, 1241, 21, 1273), "右");
+        equal(Area.touch(Zone.BOTTOM, INIT, 1200, 2670, 0, 3.25f), new Area(78, 2638, 1044, 32), "下");
         for (Zone zone : new Zone[] {Zone.LEFT, Zone.RIGHT}) {
-            Area a = Area.touch(zone, 1200, 2670, 900, 3.25f);
+            Area a = Area.touch(zone, INIT, 1200, 2670, 900, 3.25f);
             equal(a.y() + a.h() <= 2670 - 900, true, "キーボードの上");
         }
-        Area wide = Area.touch(Zone.BOTTOM, 2670, 1200, 0, D);
+        Area wide = Area.touch(Zone.BOTTOM, INIT, 2670, 1200, 0, D);
         equal(wide.x(), 2670 - wide.x() - wide.w(), "横向きで中央");
         for (Zone zone : Zone.values()) {
-            Area a = Area.touch(zone, 100, 100, 5000, D);
+            Area a = Area.touch(zone, INIT, 100, 100, 5000, D);
             equal(a.w() >= 0 && a.h() >= 0, true, "負にならない");
         }
     }
@@ -132,6 +135,46 @@ public final class BehaviorTest {
                     equal(a.x() >= 0 && a.y() >= 0 && a.x() + a.w() <= s[0] && a.y() + a.h() <= s[1] && a.w() > 0 && a.h() > 0,
                             true, "画面内 " + a);
                 }
+            }
+        }
+    }
+
+    private static Config with(Object... pairs) {
+        return new Config(s -> {
+            for (int i = 0; i < pairs.length; i += 2) if (pairs[i] == s) return (Integer) pairs[i + 1];
+            return s.initial;
+        });
+    }
+
+    private static void settingsTakeEffect() {
+        Tracker t = new Tracker(Zone.LEFT, INIT);
+        t.configure(with(Setting.SHORT_DP, 40, Setting.LONG_DP, 150, Setting.HOLD_MS, 300));
+        equal(swipe(t, Zone.LEFT, 0, false, at(120, 10)), NONE, "短い距離を伸ばす");
+        equal(swipe(t, Zone.LEFT, 0, false, at(121, 10)), BACK, "短い距離ちょうど上");
+        equal(swipe(t, Zone.LEFT, 0, false, at(450, 10), at(450, 999)), BACK, "長い距離を伸ばす");
+        equal(swipe(t, Zone.LEFT, 0, false, at(451, 10), at(451, 310)), BACK, "待ち時間内");
+        equal(swipe(t, Zone.LEFT, 0, false, at(451, 10), at(451, 311)), QUICK_SETTINGS, "待ち時間後");
+        Area a = Area.touch(Zone.LEFT, with(Setting.LEFT_THICKNESS, 60, Setting.LEFT_LENGTH, 50, Setting.LEFT_POSITION, 0), 1200, 2670, 0, D);
+        equal(a, new Area(0, 144, 60, 1191), "帯の変更");
+        equal(with(Setting.SHORT_DP, 80, Setting.LONG_DP, 60).longDp(), 100, "短い距離と長い距離の差");
+        equal(with(Setting.LEFT_THICKNESS, 99999).get(Setting.LEFT_THICKNESS), 150, "上限");
+        equal(with(Setting.LEFT_THICKNESS, -5).get(Setting.LEFT_THICKNESS), 8, "下限");
+    }
+
+    /** どの値を選んでも、帯が画面内に収まり、アイコンが描画領域からはみ出さない。 */
+    private static void anySettingStaysSafe() {
+        java.util.Random random = new java.util.Random(1);
+        for (int i = 0; i < 20_000; i++) {
+            Config c = new Config(s -> s.min + random.nextInt(s.max - s.min + 1));
+            boolean wide = random.nextBoolean();
+            int w = wide ? 2670 : 1200, h = wide ? 1200 : 2670;
+            for (Zone zone : Zone.values()) {
+                Area a = Area.touch(zone, c, w, h, 0, 3.25f);
+                equal(a.x() >= 0 && a.y() >= 0 && a.x() + a.w() <= w && a.y() + a.h() <= h && a.w() > 0 && a.h() > 0, true, "帯 " + a);
+                Tracker t = new Tracker(zone, c);
+                touch(t, zone, Tracker.DOWN, 0, 0, false);
+                touch(t, zone, Tracker.MOVE, 20 + random.nextInt(1100), 10, false);
+                equal(t.hintDepth <= (Area.HINT_DEPTH_DP - Tracker.HINT_MARGIN_DP) * D, true, "アイコンの位置");
             }
         }
     }
