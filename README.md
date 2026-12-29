@@ -48,3 +48,8 @@ adb shell pm grant org.edgeswipe android.permission.WRITE_SECURE_SETTINGS
 
 `python build.py` でテスト、ビルド、署名を行い、`out/edgeswipe.apk` を作ります。
 `signing/` の鍵は更新版の署名に必要です。コミットしないでください。
+
+
+## ライセンス
+
+[MIT](LICENSE)
