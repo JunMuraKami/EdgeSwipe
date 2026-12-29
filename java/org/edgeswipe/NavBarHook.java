@@ -33,7 +33,8 @@ public final class NavBarHook implements IXposedHookLoadPackage {
     /** 更新や自動の再起動で少し止まっただけのときに、バーがちらつかないようにする。 */
     private static final long RESTORE_DELAY_MS = 3000;
 
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    /** 読み込みの時点ではメインスレッドの準備がまだなので、最初に使うときに作る。 */
+    private Handler handler;
     private final Runnable restore = () -> setHidden(false);
     private WeakReference<Object> bar = new WeakReference<>(null);
     private boolean connected;
@@ -88,6 +89,7 @@ public final class NavBarHook implements IXposedHookLoadPackage {
     private void connect(Context context) {
         if (connected) return;
         connected = true;
+        handler = new Handler(Looper.getMainLooper());
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         // 署名で守られた権限を持つ、EdgeSwipe本体からの連絡だけを受け取る
         app.registerReceiver(new BroadcastReceiver() {
