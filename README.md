@@ -16,11 +16,11 @@ EdgeSwipeは、好きなランチャーを使ったまま、スワイプでの�
 | スワイプでの操作 | Android 13以上 |
 | ナビゲーションバーを隠す | 上に加えて、root権限とLSPosed |
 
-Xiaomi 15(HyperOS 3、Android 16)で動作を確認しています。
+動作を確認したのは、Xiaomi 15(HyperOS 3、Android 16)だけです。**HyperOS以外で使えるかどうかは分かりません。**
 
 ## 使い方
 
-1. APKを入れる。
+1. [リリース](https://github.com/JunMuraKami/EdgeSwipe/releases/latest)からAPKをダウンロードして入れる。
 2. 設定のユーザー補助でEdgeSwipeをオンにする。「制限付き設定」で止まる場合は、アプリ情報のメニューから許可する。
 3. スワイプが動くことを確かめる。
 4. クイック設定の編集画面で、EdgeSwipeのボタンを追加する。[止まったとき](#止まったとき)に使います。
