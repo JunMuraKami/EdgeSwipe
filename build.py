@@ -15,10 +15,10 @@ def run(*args):
 shutil.rmtree(OUT, ignore_errors=True)
 (OUT / "classes").mkdir(parents=True)
 # 判定と配置の計算はAndroidなしでコンパイルし、PC上でテストする
-APP = ROOT / "java/local/edgeswipe"
+APP = ROOT / "java/org/edgeswipe"
 run(JDK / "bin/javac.exe", "-Xlint:all", "-encoding", "UTF-8", "--release", "17", "-d", OUT / "test",
-    *(APP / f"{name}.java" for name in ("Setting", "Config", "Zone", "Area", "Tracker", "AppHistory")), *ROOT.glob("test/**/*.java"))
-run(JDK / "bin/java.exe", "-cp", OUT / "test", "local.edgeswipe.BehaviorTest")
+    *(APP / f"{name}.java" for name in ("Setting", "Gesture", "Config", "Zone", "Area", "Tracker", "AppHistory")), *ROOT.glob("test/**/*.java"))
+run(JDK / "bin/java.exe", "-cp", OUT / "test", "org.edgeswipe.BehaviorTest")
 run(BT / "aapt2.exe", "compile", "--dir", "res", "-o", OUT / "res.zip")
 run(BT / "aapt2.exe", "link", "-I", JAR, "--manifest", "AndroidManifest.xml", "--java", OUT / "gen",
     "-o", OUT / "base.apk", OUT / "res.zip")

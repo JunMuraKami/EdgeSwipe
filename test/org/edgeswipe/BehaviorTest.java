@@ -1,6 +1,6 @@
-package local.edgeswipe;
+package org.edgeswipe;
 
-import static local.edgeswipe.Zone.Action.*;
+import static org.edgeswipe.Zone.Action.*;
 
 /** 判定と配置のテスト。build.py から実行する。 */
 public final class BehaviorTest {
@@ -22,6 +22,8 @@ public final class BehaviorTest {
         bottomNeedsPause();
         bottomSideways();
         appHistory();
+        gesturesCanBeChanged();
+        everyCombinationMatchesHint();
         anySettingStaysSafe();
         System.out.println("tests OK: " + checks + " checks");
     }
@@ -144,10 +146,12 @@ public final class BehaviorTest {
     }
 
     private static Config with(Object... pairs) {
-        return new Config(s -> {
-            for (int i = 0; i < pairs.length; i += 2) if (pairs[i] == s) return (Integer) pairs[i + 1];
-            return s.initial;
-        });
+        return new Config(s -> pick(s, s.initial, pairs), g -> pick(g, g.initial, pairs));
+    }
+
+    private static int pick(Object key, int initial, Object... pairs) {
+        for (int i = 0; i < pairs.length; i += 2) if (pairs[i] == key) return (Integer) pairs[i + 1];
+        return initial;
     }
 
     private static void settingsTakeEffect() {
@@ -169,7 +173,8 @@ public final class BehaviorTest {
     private static void anySettingStaysSafe() {
         java.util.Random random = new java.util.Random(1);
         for (int i = 0; i < 20_000; i++) {
-            Config c = new Config(s -> s.min + random.nextInt(s.max - s.min + 1));
+            Config c = new Config(s -> s.min + random.nextInt(s.max - s.min + 1),
+                    g -> ALL[random.nextInt(ALL.length)]);
             boolean wide = random.nextBoolean();
             int w = wide ? 2670 : 1200, h = wide ? 1200 : 2670;
             for (Zone zone : Zone.values()) {
@@ -190,7 +195,7 @@ public final class BehaviorTest {
             Tracker t = new Tracker(zone, c);
             int limit = expected[zone.ordinal()] * 3;
             equal(swipe(t, zone, 0, false, at(limit, 10)), NONE, zone + " 独立した感度の手前");
-            equal(swipe(t, zone, 0, false, at(limit + 1, 10)), zone.shortAction, zone + " 独立した感度の先");
+            equal(swipe(t, zone, 0, false, at(limit + 1, 10)), INIT.shortAction(zone), zone + " 独立した感度の先");
         }
     }
 
@@ -248,5 +253,45 @@ public final class BehaviorTest {
         equal(h.candidates(), java.util.List.of("b"), "開けないアプリを外す");
         for (int i = 0; i < 50; i++) h.onApp("x" + i);
         equal(h.candidates().size(), 7, "件数の上限");
+    }
+
+    private static void gesturesCanBeChanged() {
+        Config c = with(Gesture.LEFT_SHORT, LOCK_SCREEN, Gesture.LEFT_LONG, NONE,
+                Gesture.RIGHT_SHORT, NONE, Gesture.RIGHT_LONG, HOME,
+                Gesture.BOTTOM_SHORT, NONE, Gesture.BOTTOM_LONG, NONE, Gesture.BOTTOM_SIDE, BACK);
+        Tracker left = new Tracker(Zone.LEFT, c);
+        equal(swipe(left, Zone.LEFT, 0, false, at(100, 10)), LOCK_SCREEN, "左の短い動作");
+        equal(swipe(left, Zone.LEFT, 0, false, at(400, 10), at(400, 900)), LOCK_SCREEN, "長い動作がなければ短い動作のまま");
+        Tracker right = new Tracker(Zone.RIGHT, c);
+        equal(swipe(right, Zone.RIGHT, 0, false, at(100, 10)), NONE, "右の短い動作はなし");
+        equal(right.haptic, false, "なしなら振動しない");
+        equal(swipe(right, Zone.RIGHT, 0, false, at(400, 10), at(400, 900)), HOME, "右の長い動作");
+        Tracker bottom = new Tracker(Zone.BOTTOM, c);
+        equal(swipe(bottom, Zone.BOTTOM, 0, false, at(400, 10), at(400, 900)), NONE, "下はなし");
+        equal(slide(bottom, 200, 0), BACK, "左右になぞる動作");
+        equal(with(Gesture.LEFT_SHORT, 77).shortAction(Zone.LEFT), BACK, "知らない値は初期値");
+        equal(c.used(Zone.LEFT) && c.used(Zone.RIGHT) && c.used(Zone.BOTTOM), true, "使う帯");
+        equal(with(Gesture.LEFT_SHORT, NONE, Gesture.LEFT_LONG, NONE).used(Zone.LEFT), false, "使わない帯");
+        equal(ALL.length, 8, "選べる動作の数");
+    }
+
+    private static void everyCombinationMatchesHint() {
+        for (Zone zone : Zone.values()) for (int a : ALL) for (int b : ALL) for (int side : new int[] {NONE, BACK, PREVIOUS_APP}) {
+            Config c = with(zone.shortGesture, a, zone.longGesture, b, Gesture.BOTTOM_SIDE, side);
+            for (int far = 0; far < 500; far += 45) for (int dx : new int[] {0, 60, 200, 400}) for (int hold : new int[] {0, 400}) {
+                Tracker t = new Tracker(zone, c);
+                float x = zone == Zone.LEFT ? far : zone == Zone.RIGHT ? 1200 - far : 600 + dx;
+                float y = zone == Zone.BOTTOM ? 2670 - far : 2000 + dx;
+                float x0 = zone == Zone.LEFT ? 0 : zone == Zone.RIGHT ? 1200 : 600;
+                float y0 = zone == Zone.BOTTOM ? 2670 : 2000;
+                t.onTouch(Tracker.DOWN, x0, y0, 0, D, false);
+                t.onTouch(Tracker.MOVE, x, y, 10, D, false);
+                t.onTouch(Tracker.MOVE, x, y, 10 + hold, D, false);
+                int shown = t.armed() ? t.hintAction : NONE;
+                equal(!t.armed() || shown != NONE, true, "動作なしで反応しない");
+                t.onTouch(Tracker.UP, x, y, 9999, D, false);
+                equal(t.action, shown, zone + " " + a + "/" + b + "/" + side + " " + far + "," + dx + "," + hold);
+            }
+        }
     }
 }

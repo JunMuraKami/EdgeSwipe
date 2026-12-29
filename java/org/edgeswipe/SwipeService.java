@@ -1,4 +1,4 @@
-package local.edgeswipe;
+package org.edgeswipe;
 
 import android.accessibilityservice.AccessibilityService;
 import android.app.KeyguardManager;
@@ -57,6 +57,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     private int keyboardTop = -1;
     private boolean fullscreen;
     private boolean statusBarSeen;
+    private boolean shown;
 
     /** 動作中のサービス。止まっていればnull。メインスレッドからだけ使う。 */
     static SwipeService running() { return instance; }
@@ -76,6 +77,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         config = Prefs.load(p);
         for (Tracker tracker : trackers) tracker.configure(config);
         relayout();
+        show(shown);
     };
 
     void restart() { onServiceConnected(); }
@@ -244,7 +246,10 @@ public final class SwipeService extends AccessibilityService implements DisplayM
 
     private void show(boolean visible) {
         if (zones == null) return;
-        for (View zone : zones) zone.setVisibility(visible ? View.VISIBLE : View.GONE);
+        shown = visible;
+        for (int i = 0; i < zones.length; i++) {
+            zones[i].setVisibility(visible && config.used(ZONES[i]) ? View.VISIBLE : View.GONE);
+        }
         if (!visible) hint.hide();
     }
 

@@ -1,13 +1,13 @@
-package local.edgeswipe;
+package org.edgeswipe;
 
-/** 反応する帯と、そこから実行する動作。 */
+/** 反応する帯と、その設定項目。 */
 enum Zone {
     LEFT(Setting.LEFT_THICKNESS, Setting.LEFT_LENGTH, Setting.LEFT_POSITION,
-            Setting.LEFT_SHORT_DP, Setting.LEFT_LONG_DP, Setting.LEFT_HOLD_MS, Action.BACK, Action.QUICK_SETTINGS),
+            Setting.LEFT_SHORT_DP, Setting.LEFT_LONG_DP, Setting.LEFT_HOLD_MS, Gesture.LEFT_SHORT, Gesture.LEFT_LONG),
     RIGHT(Setting.RIGHT_THICKNESS, Setting.RIGHT_LENGTH, Setting.RIGHT_POSITION,
-            Setting.RIGHT_SHORT_DP, Setting.RIGHT_LONG_DP, Setting.RIGHT_HOLD_MS, Action.BACK, Action.NOTIFICATIONS),
+            Setting.RIGHT_SHORT_DP, Setting.RIGHT_LONG_DP, Setting.RIGHT_HOLD_MS, Gesture.RIGHT_SHORT, Gesture.RIGHT_LONG),
     BOTTOM(Setting.BOTTOM_THICKNESS, Setting.BOTTOM_LENGTH, Setting.BOTTOM_POSITION,
-            Setting.BOTTOM_SHORT_DP, Setting.BOTTOM_LONG_DP, Setting.BOTTOM_HOLD_MS, Action.HOME, Action.RECENTS);
+            Setting.BOTTOM_SHORT_DP, Setting.BOTTOM_LONG_DP, Setting.BOTTOM_HOLD_MS, Gesture.BOTTOM_SHORT, Gesture.BOTTOM_LONG);
 
     /** PREVIOUS_APP 以外の値は AccessibilityService.GLOBAL_ACTION_* と同じ。 */
     static final class Action {
@@ -17,7 +17,11 @@ enum Zone {
         static final int RECENTS = 3;
         static final int NOTIFICATIONS = 4;
         static final int QUICK_SETTINGS = 5;
+        static final int LOCK_SCREEN = 8;
         static final int PREVIOUS_APP = 100;
+
+        /** 設定画面に並べる順 */
+        static final int[] ALL = {NONE, HOME, BACK, RECENTS, PREVIOUS_APP, NOTIFICATIONS, QUICK_SETTINGS, LOCK_SCREEN};
 
         private Action() {}
     }
@@ -33,18 +37,18 @@ enum Zone {
     final Setting longDp;
     /** 長いスワイプに切り替わるまでの時間(ms) */
     final Setting holdMs;
-    final int shortAction;
-    final int longAction;
+    final Gesture shortGesture;
+    final Gesture longGesture;
 
     Zone(Setting thickness, Setting length, Setting position,
-            Setting shortDp, Setting longDp, Setting holdMs, int shortAction, int longAction) {
+            Setting shortDp, Setting longDp, Setting holdMs, Gesture shortGesture, Gesture longGesture) {
         this.thickness = thickness;
         this.length = length;
         this.position = position;
         this.shortDp = shortDp;
         this.longDp = longDp;
         this.holdMs = holdMs;
-        this.shortAction = shortAction;
-        this.longAction = longAction;
+        this.shortGesture = shortGesture;
+        this.longGesture = longGesture;
     }
 }

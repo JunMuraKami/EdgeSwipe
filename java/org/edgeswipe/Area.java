@@ -1,4 +1,4 @@
-package local.edgeswipe;
+package org.edgeswipe;
 
 /** 画面上の四角い領域(px)と、その計算。Androidには依存しない。 */
 record Area(int x, int y, int w, int h) {

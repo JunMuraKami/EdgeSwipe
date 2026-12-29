@@ -1,4 +1,4 @@
-package local.edgeswipe;
+package org.edgeswipe;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;

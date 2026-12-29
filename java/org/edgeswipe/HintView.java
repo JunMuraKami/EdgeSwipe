@@ -1,4 +1,4 @@
-package local.edgeswipe;
+package org.edgeswipe;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
@@ -29,6 +29,7 @@ final class HintView extends View {
     private final Drawable notifications;
     private final Drawable quickSettings;
     private final Drawable previousApp;
+    private final Drawable lockScreen;
     private final float density;
     /** 表示する動作が変わったときに0から1へ進む。 */
     private final ValueAnimator change = ValueAnimator.ofFloat(0f, 1f).setDuration(100);
@@ -53,6 +54,7 @@ final class HintView extends View {
         notifications = context.getDrawable(R.drawable.notifications);
         quickSettings = context.getDrawable(R.drawable.quick_settings);
         previousApp = context.getDrawable(R.drawable.previous_app);
+        lockScreen = context.getDrawable(R.drawable.lock_screen);
         arrow.setStyle(Paint.Style.STROKE);
         arrow.setStrokeWidth(2.5f * density);
         arrow.setStrokeCap(Paint.Cap.ROUND);
@@ -94,7 +96,7 @@ final class HintView extends View {
     Area area() { return area; }
 
     void show(Tracker tracker) {
-        if (tracker.armed() && (!armed || tracker.hintAction != action)) {
+        if (tracker.armed() && (!armed || tracker.hintAction != action || tracker.longPull() != longPull)) {
             change.start();
         }
         needsPlacing = false;
@@ -136,7 +138,7 @@ final class HintView extends View {
         wave.cubicTo(0, center - reach * 0.55f, depth, center - reach * 0.45f, depth, center);
         wave.cubicTo(depth, center + reach * 0.45f, 0, center + reach * 0.55f, 0, center + reach);
         wave.close();
-        // 下端では、履歴に切り替わったことを色でも示す
+        // 下端では、指を止める動作に切り替わったことを色でも示す
         fill.setColor(bottom && longPull ? BLUE : DARK);
         fill.setAlpha(215);
         canvas.drawPath(wave, fill);
@@ -147,17 +149,17 @@ final class HintView extends View {
         int alpha = Math.round(255 * changed * remaining * remaining);
         float x = bottom ? center : zone == Zone.LEFT ? depth / 2 : getWidth() - depth / 2;
         float y = bottom ? getHeight() - depth / 2 : center;
-        if (bottom || longPull) {
+        if (action != Zone.Action.BACK) {
             // 波からはみ出さない大きさにする
-            float half = bottom ? Math.min(11 * density, depth * 0.36f) : 9 * density;
+            float half = bottom ? Math.min(11 * density, depth * 0.36f) : Math.min(9 * density, depth * 0.42f);
             drawIcon(canvas, icon(), x, y, half * (0.6f + 0.4f * changed), alpha);
         } else {
             float w = 3 * density;
             float h = 6 * density;
             chevron.rewind();
-            chevron.moveTo(x + w, center - h);
-            chevron.lineTo(x - w, center);
-            chevron.lineTo(x + w, center + h);
+            chevron.moveTo(x + w, y - h);
+            chevron.lineTo(x - w, y);
+            chevron.lineTo(x + w, y + h);
             arrow.setAlpha(alpha);
             canvas.drawPath(chevron, arrow);
         }
@@ -169,6 +171,7 @@ final class HintView extends View {
             case Zone.Action.NOTIFICATIONS -> notifications;
             case Zone.Action.QUICK_SETTINGS -> quickSettings;
             case Zone.Action.PREVIOUS_APP -> previousApp;
+            case Zone.Action.LOCK_SCREEN -> lockScreen;
             default -> home;
         };
     }

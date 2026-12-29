@@ -1,4 +1,4 @@
-package local.edgeswipe;
+package org.edgeswipe;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -52,13 +52,18 @@ public final class SettingsActivity extends Activity {
         enable = button(R.string.open_accessibility,
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
-        side(R.string.left, Zone.LEFT, R.string.long_left);
-        side(R.string.right, Zone.RIGHT, R.string.long_right);
-        band(R.string.bottom, Zone.BOTTOM, R.string.position_horizontal);
-        slider(R.string.home_distance, R.string.unit_dp, Setting.BOTTOM_SHORT_DP);
-        slider(R.string.recents_distance, R.string.unit_dp, Setting.BOTTOM_LONG_DP);
-        slider(R.string.recents_hold, R.string.unit_ms, Setting.BOTTOM_HOLD_MS);
-        slider(R.string.switch_distance, R.string.unit_dp, Setting.BOTTOM_SIDE_DP);
+        text(R.string.gesture_note, 14).setPadding(0, dp(12), 0, 0);
+        side(R.string.left, Zone.LEFT);
+        side(R.string.right, Zone.RIGHT);
+        header(R.string.bottom);
+        choice(R.string.flick, Zone.BOTTOM.shortGesture);
+        choice(R.string.pause, Zone.BOTTOM.longGesture);
+        choice(R.string.sideways, Gesture.BOTTOM_SIDE);
+        slider(R.string.flick_distance, R.string.unit_dp, Setting.BOTTOM_SHORT_DP);
+        slider(R.string.pause_distance, R.string.unit_dp, Setting.BOTTOM_LONG_DP);
+        slider(R.string.pause_time, R.string.unit_ms, Setting.BOTTOM_HOLD_MS);
+        slider(R.string.sideways_distance, R.string.unit_dp, Setting.BOTTOM_SIDE_DP);
+        band(Zone.BOTTOM, R.string.position_horizontal);
 
         button(R.string.reset, () -> new AlertDialog.Builder(this)
                 .setMessage(R.string.reset_question)
@@ -93,18 +98,62 @@ public final class SettingsActivity extends Activity {
         for (Runnable r : refreshers) r.run();
     }
 
-    private void side(int title, Zone zone, int longLabel) {
-        band(title, zone, R.string.position_vertical);
-        slider(R.string.back_distance, R.string.unit_dp, zone.shortDp);
-        slider(longLabel, R.string.unit_dp, zone.longDp);
+    private void side(int title, Zone zone) {
+        header(title);
+        choice(R.string.short_swipe, zone.shortGesture);
+        choice(R.string.long_swipe, zone.longGesture);
+        slider(R.string.short_distance, R.string.unit_dp, zone.shortDp);
+        slider(R.string.long_distance, R.string.unit_dp, zone.longDp);
         slider(R.string.hold_time, R.string.unit_ms, zone.holdMs);
+        band(zone, R.string.position_vertical);
     }
 
-    private void band(int title, Zone zone, int positionLabel) {
-        header(title);
+    private void band(Zone zone, int positionLabel) {
         slider(R.string.thickness, R.string.unit_px, zone.thickness);
         slider(R.string.length, R.string.unit_percent, zone.length);
         slider(positionLabel, R.string.unit_percent, zone.position);
+    }
+
+    /** 押すと、実行する動作の一覧を開く。 */
+    private void choice(int label, Gesture gesture) {
+        Button view = new Button(this);
+        view.setAllCaps(false);
+        view.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        Runnable refresh = () -> view.setText(getString(R.string.value, getString(label),
+                getString(actionName(Prefs.action(prefs, gesture)))));
+        view.setOnClickListener(v -> {
+            String[] names = new String[Zone.Action.ALL.length];
+            int current = 0;
+            for (int i = 0; i < names.length; i++) {
+                names[i] = getString(actionName(Zone.Action.ALL[i]));
+                if (Zone.Action.ALL[i] == Prefs.action(prefs, gesture)) current = i;
+            }
+            new AlertDialog.Builder(this)
+                    .setTitle(label)
+                    .setSingleChoiceItems(names, current, (dialog, which) -> {
+                        prefs.edit().putInt(gesture.name(), Zone.Action.ALL[which]).apply();
+                        refresh.run();
+                        dialog.dismiss();
+                    })
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+        });
+        list.addView(view, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        refreshers.add(refresh);
+    }
+
+    private static int actionName(int action) {
+        return switch (action) {
+            case Zone.Action.HOME -> R.string.action_home;
+            case Zone.Action.BACK -> R.string.action_back;
+            case Zone.Action.RECENTS -> R.string.action_recents;
+            case Zone.Action.PREVIOUS_APP -> R.string.action_previous_app;
+            case Zone.Action.NOTIFICATIONS -> R.string.action_notifications;
+            case Zone.Action.QUICK_SETTINGS -> R.string.action_quick_settings;
+            case Zone.Action.LOCK_SCREEN -> R.string.action_lock_screen;
+            default -> R.string.action_none;
+        };
     }
 
     private void header(int title) {

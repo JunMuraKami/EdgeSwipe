@@ -1,4 +1,4 @@
-package local.edgeswipe;
+package org.edgeswipe;
 
 /**
  * 1本の指の動きから動作を決める。Androidには依存しない。
@@ -103,14 +103,12 @@ final class Tracker {
         boolean vibrate = haptic;
         if (selected == LONG && before != LONG) {
             // 表示がまだ別の動作なら、離した瞬間に長い動作へ変えない
-            selected = before == SIDE ? SIDE : SHORT;
-            vibrate = before == NOTHING;
+            selected = before == SIDE ? SIDE : config.shortAction(zone) != Zone.Action.NONE ? SHORT : NOTHING;
+            vibrate = before == NOTHING && selected != NOTHING;
         }
         clearResult();
         haptic = vibrate;
-        if (selected == SHORT) action = zone.shortAction;
-        else if (selected == LONG) action = zone.longAction;
-        else if (selected == SIDE) action = Zone.Action.PREVIOUS_APP;
+        action = selectedAction();
     }
 
     private void update(float x, float y, long now, float density, boolean fullscreen) {
@@ -131,41 +129,62 @@ final class Tracker {
 
     /** 左右: 引いた距離と、長い距離に達してからの時間で決める。 */
     private void updateSide(float pulled, long now, float density) {
-        boolean far = pulled > config.longDp(zone) * density;
+        boolean far = config.longAction(zone) != Zone.Action.NONE && pulled > config.longDp(zone) * density;
         if (far && longSince < 0) longSince = now;
         int next = NOTHING;
         if (far && now - longSince > config.holdMs(zone)) next = LONG;
-        else if (pulled > config.shortDp(zone) * density) next = SHORT;
+        else if (shortReached(pulled, density)) next = SHORT;
         select(next);
         pending = far && next != LONG;
         if (pulled > HINT_FROM_DP * density) {
-            hintAction = next == LONG ? zone.longAction : zone.shortAction;
+            hintAction = armed() ? selectedAction() : waitingAction();
             waveScale = damp(pulled / (2 * config.shortDp(zone) * density));
         }
     }
 
-    /** 下端: 払えばホーム、引いて指を止めれば履歴、横になぞれば前のアプリ。 */
+    /** 下端: 払う、引いて指を止める、横になぞる、の3つを見分ける。 */
     private void updateBottom(float x, float y, float dx, float pulled, long now, float density) {
         if (Math.hypot(x - stillX, y - stillY) > STILL_DP * density) {
             stillX = x;
             stillY = y;
             stillSince = now;
         }
-        boolean far = pulled > config.longDp(zone) * density;
-        boolean sideways = !far && Math.abs(dx) > SIDE_RATIO * Math.abs(pulled);
+        boolean high = pulled > config.longDp(zone) * density;
+        boolean far = high && config.longAction(zone) != Zone.Action.NONE;
+        boolean sideways = !high && config.sideAction(zone) != Zone.Action.NONE
+                && Math.abs(dx) > SIDE_RATIO * Math.abs(pulled);
         int next = NOTHING;
-        // いったん履歴になったら、下へ戻すまで変えない
+        // いったん長い動作になったら、下へ戻すまで変えない
         if (far && (selected == LONG || now - stillSince > config.holdMs(zone))) next = LONG;
         else if (sideways) next = Math.abs(dx) > config.get(Setting.BOTTOM_SIDE_DP) * density ? SIDE : NOTHING;
-        else if (pulled > config.shortDp(zone) * density) next = SHORT;
+        else if (shortReached(pulled, density)) next = SHORT;
         select(next);
         pending = far && next != LONG;
         float moved = Math.max(pulled, sideways ? Math.abs(dx) : 0);
         if (moved > HINT_FROM_DP * density) {
-            hintAction = next == LONG ? zone.longAction : sideways ? Zone.Action.PREVIOUS_APP : zone.shortAction;
+            hintAction = armed() ? selectedAction() : sideways ? config.sideAction(zone) : waitingAction();
             float full = sideways ? config.get(Setting.BOTTOM_SIDE_DP) : config.shortDp(zone);
             waveScale = damp(moved / (2 * full * density));
         }
+    }
+
+    private boolean shortReached(float pulled, float density) {
+        return config.shortAction(zone) != Zone.Action.NONE && pulled > config.shortDp(zone) * density;
+    }
+
+    private int selectedAction() {
+        return switch (selected) {
+            case SHORT -> config.shortAction(zone);
+            case LONG -> config.longAction(zone);
+            case SIDE -> config.sideAction(zone);
+            default -> Zone.Action.NONE;
+        };
+    }
+
+    /** まだ何も決まっていない間に、このまま引くと起きる動作 */
+    private int waitingAction() {
+        int action = config.shortAction(zone);
+        return action != Zone.Action.NONE ? action : config.longAction(zone);
     }
 
     private void select(int next) {

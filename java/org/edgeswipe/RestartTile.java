@@ -1,4 +1,4 @@
-package local.edgeswipe;
+package org.edgeswipe;
 
 import android.Manifest;
 import android.app.PendingIntent;

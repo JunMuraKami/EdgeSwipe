@@ -1,4 +1,4 @@
-package local.edgeswipe;
+package org.edgeswipe;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -12,11 +12,14 @@ final class Prefs {
     }
 
     static Config load(SharedPreferences prefs) {
-        return new Config(s -> value(prefs, s));
+        return new Config(s -> value(prefs, s), g -> action(prefs, g));
     }
 
     static int value(SharedPreferences prefs, Setting s) {
-        int fallback = s.oldName == null ? s.initial : prefs.getInt(s.oldName, s.initial);
-        return s.clamp(prefs.getInt(s.name(), fallback));
+        return s.clamp(prefs.getInt(s.name(), s.initial));
+    }
+
+    static int action(SharedPreferences prefs, Gesture g) {
+        return g.checked(prefs.getInt(g.name(), g.initial));
     }
 }
