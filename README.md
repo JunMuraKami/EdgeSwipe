@@ -1,116 +1,120 @@
 # EdgeSwipe
 
-画面の左右と下端からのスワイプで、戻る・ホーム・最近のアプリなどを操作する、小さなAndroidアプリです。
-LSPosedで有効にすると、画面下のナビゲーションバーも隠せます。
+**English** | [日本語](README.ja.md)
 
-## こんなときに
+A small Android app for going back, going home, opening recent apps and more by swiping from the left, right and bottom edges of the screen.
+When enabled in LSPosed, it can also hide the navigation bar.
 
-XiaomiのHyperOSでは、サードパーティランチャーを既定のホームアプリにすると、標準の全画面ジェスチャーが使えなくなり、画面下のナビゲーションバー(3つのボタン)に固定されます。
+The app itself is currently in Japanese only. Japanese labels are shown in parentheses where you need them.
 
-EdgeSwipeは、好きなランチャーを使ったまま、スワイプでの操作と広い画面を取り戻すためのアプリです。
+## Why
 
-## 動作環境
+On Xiaomi's HyperOS, setting a third-party launcher as the default home app disables the built-in full-screen gestures and leaves you with the three-button navigation bar.
 
-**スワイプでの操作**
+EdgeSwipe brings back swipe navigation and the full screen while you keep the launcher you like.
 
-- Android 13以上。root権限は不要です。
+## Requirements
 
-**ナビゲーションバーを隠す場合**
+**Swipe gestures**
 
-上に加えて、次の3つが必要です。
+- Android 13 or later. Root is not required.
 
-1. **root化した端末:** MagiskやKernelSUなどでroot化したもの。
-2. **Zygisk:** Magiskの内蔵機能か、Zygisk Nextなどのモジュール。
-3. **Xposedフレームワーク:** [LSPosed](https://github.com/LSPosed/LSPosed)、または同じようにZygiskで動く[Vector](https://github.com/JingMatrix/Vector)。以下では、まとめてLSPosedと呼びます。
+**Hiding the navigation bar**
 
-**動作を確認した環境**
+You also need all three of these:
 
-Xiaomi 15(HyperOS 3、Android 16)、Magisk、Zygisk Next、Vector 2.2の組み合わせだけです。HyperOS以外で使えるかどうかは分かりません。
+1. **A rooted device**, using Magisk, KernelSU or similar.
+2. **Zygisk**, either built into Magisk or from a module such as Zygisk Next.
+3. **An Xposed framework**: [LSPosed](https://github.com/LSPosed/LSPosed), or [Vector](https://github.com/JingMatrix/Vector), which also runs on Zygisk. Both are called LSPosed below.
 
-## 使い方
+**Tested on**
 
-1. [リリース](https://github.com/JunMuraKami/EdgeSwipe/releases/latest)からAPKをダウンロードして入れる。
-2. 設定のユーザー補助でEdgeSwipeをオンにする。「制限付き設定」で止まる場合は、アプリ情報のメニューから許可する。
-3. スワイプが動くことを確かめる。
-4. クイック設定の編集画面で、EdgeSwipeのボタンを追加する。[動作しなくなった場合](#動作しなくなった場合)に使います。
-5. EdgeSwipeのアプリ情報で、次の2つを設定する(推奨)。バックグラウンドで止められにくくなります。
-   - **自動起動:** オンにする
-   - **バッテリーの制限:** 「制限なし」にする
+Only one setup: Xiaomi 15 (HyperOS 3, Android 16) with Magisk, Zygisk Next and Vector 2.2. Whether it works on anything other than HyperOS is unknown.
 
-項目の名前や場所は、機種やバージョンによって少し違うことがあります。
+## Getting started
 
-### ナビゲーションバーを隠す
+1. Download the APK from [Releases](https://github.com/JunMuraKami/EdgeSwipe/releases/latest) and install it.
+2. Turn on EdgeSwipe in the system's Accessibility settings. If Android blocks this as a restricted setting, allow it from the menu on the App info screen.
+3. Check that the swipes work.
+4. Edit Quick Settings and add the EdgeSwipe tile. You will need it [if EdgeSwipe stops working](#if-edgeswipe-stops-working).
+5. Recommended: on EdgeSwipe's App info screen, change these two settings so that the system is less likely to stop it in the background.
+   - **Autostart:** on
+   - **Battery saver:** no restrictions
 
-スワイプが動くことを確かめてから設定してください。
+Names and locations of these settings may differ slightly between devices and versions.
 
-1. LSPosedでEdgeSwipeを有効にし、対象に「システムUI」(`com.android.systemui`)を選ぶ。
-2. 端末を再起動する。
-3. バーが消えたことを確かめる。EdgeSwipeの設定画面の「ナビゲーションバーを隠す」で、いつでも切り替えられます。
+### Hiding the navigation bar
 
-- バーを隠すのは、EdgeSwipeが動いている間だけです。止まると、数秒後にバーが戻ります。
-- ほかのモジュールなどでバーを隠している場合は、先にそちらを無効にしてください。
-- 対応していないバージョンのシステムUIでは、バーは元の表示のままです。
-- バーを残して使うこともできます。下端のスワイプがボタンと重なるときは、設定画面で下端の動作をすべて「なし」にしてください。
+Make sure the swipes work before you set this up.
 
-**隠す仕組み**
+1. Enable EdgeSwipe in LSPosed and select System UI (`com.android.systemui`) as its scope.
+2. Reboot the device.
+3. Check that the bar is gone. You can switch it on or off at any time with "Hide the navigation bar" (ナビゲーションバーを隠す) in EdgeSwipe's settings.
 
-ナビゲーションバーは、システムUIが大きさを決めて表示しています。EdgeSwipeはLSPosedを使ってその処理に割り込み、バーの太さと、アプリ側に空ける余白を0にします。
+- The bar is hidden only while EdgeSwipe is running. If EdgeSwipe stops, the bar comes back after a few seconds.
+- If another module is already hiding the bar, disable that module first.
+- On System UI versions that are not supported, the bar simply stays as it was.
+- You can also keep the bar. If swipes from the bottom edge get in the way of its buttons, set every bottom-edge action to "None" (なし) in the settings.
 
-変えるのは動作中のシステムUIだけで、システムのファイルは書き換えません。LSPosedでEdgeSwipeを無効にして再起動すれば、元に戻ります。
+**How it works**
 
-## 操作
+System UI decides the size of the navigation bar and draws it. EdgeSwipe uses LSPosed to hook into that step and sets both the bar's thickness and the space reserved for it in apps to 0.
 
-HyperOS標準の全画面ジェスチャーに近い動きを再現しています。左右の端からのスワイプで戻り、下端から上に払うとホーム、引き上げて指を止めると最近のアプリ、左右になぞると直前のアプリです。左右の端から伸びる黒い波と矢印も、標準の表示に近づけています。
+Only the running System UI is changed. No system files are modified. To undo it, disable EdgeSwipe in LSPosed and reboot.
 
-ただし、標準とまったく同じではありません。下端のスワイプでは、アプリの画面が指に合わせて縮む代わりに、波とアイコンが出ます。左右の端を長く引く動作には、クイック設定と通知を割り当てています。
+## Gestures
 
-最初の動作は次のとおりです。
+The gestures are designed to feel close to HyperOS's own full-screen gestures. Swipe in from the left or right edge to go back, flick up from the bottom edge to go home, pull up and hold to open recent apps, and swipe sideways along the bottom edge to switch to the previous app. The black wave and arrow at the left and right edges also resemble the originals.
 
-| 場所 | 短いスワイプ | 長く引いて少し止める | 左右になぞる |
+They are not identical. When you swipe up from the bottom, a wave and an icon appear instead of the app window shrinking with your finger. Long swipes from the left and right edges open Quick Settings and notifications.
+
+These are the default actions:
+
+| Edge | Short swipe | Long swipe, then hold briefly | Swipe sideways |
 |---|---|---|---|
-| 左端の下側 | 戻る | クイック設定 | - |
-| 右端の下側 | 戻る | 通知 | - |
-| 下端 | ホーム | 最近のアプリ | 直前のアプリ |
+| Left, lower part | Back | Quick Settings | - |
+| Right, lower part | Back | Notifications | - |
+| Bottom | Home | Recent apps | Previous app |
 
-- スワイプすると端から黒い波が伸び、離すと実行される動作の矢印やアイコンが出ます。出る前に離すと、何も起きません。
-- ロック中は反応しません。
-- 全画面表示中は誤操作を防ぐため、1回目のスワイプでは動作せず、2.5秒以内の2回目で動作します。
-- キーボード表示中は、左右の帯がキーボードの上へ移ります。
+- As you swipe, a black wave extends from the edge, and an arrow or icon shows the action that will run when you let go. If you let go before it appears, nothing happens.
+- Gestures are off while the device is locked.
+- In full-screen apps, the first swipe does nothing, to prevent accidental touches. Swipe again within 2.5 seconds to run the action.
+- While the keyboard is open, the left and right swipe areas move above it.
 
-## 設定
+## Settings
 
-アプリを開くか、クイック設定のボタンを長押しすると、設定画面が開きます。開いている間は、スワイプに反応する帯に色が付きます。
+Open the app, or touch and hold the Quick Settings tile. While the settings screen is open, the areas that respond to swipes are shown in color.
 
-- **動作:** それぞれのスワイプに、なし・ホーム・戻る・最近のアプリ・直前のアプリ・通知・クイック設定・画面をロック、から割り当てます。
-- **感度:** 反応する距離と時間を、左端・右端・下端で別々に変えられます。
-- **帯:** 太さ・長さ・位置を、左端・右端・下端で別々に変えられます。1つの端の動作をすべて「なし」にすると、その端の帯は消えます。
+- **Actions:** assign None, Home, Back, Recent apps, Previous app, Notifications, Quick Settings or Lock screen to each gesture.
+- **Sensitivity:** set the swipe distance and time separately for the left, right and bottom edges.
+- **Swipe areas:** set the thickness, length and position separately for each edge. If every action on an edge is set to None, its swipe area is removed.
 
-## 動作しなくなった場合
+## If EdgeSwipe stops working
 
-クイック設定のEdgeSwipeのボタンを押すと、起動し直せます。
-何度も止まる場合は、[使い方](#使い方)の自動起動とバッテリーの設定を確かめてください。
+Tap the EdgeSwipe tile in Quick Settings to start it again.
+If it keeps stopping, check the autostart and battery settings in [Getting started](#getting-started).
 
-1タップで起動するには、PCから最初に一度だけ、次の許可を付けてください。許可がなければ、ユーザー補助の設定画面が開きます。
+To start it with a single tap, grant this permission once from a computer. Without it, the tile opens the Accessibility settings instead.
 
-```powershell
+```shell
 adb shell pm grant org.edgeswipe android.permission.WRITE_SECURE_SETTINGS
 ```
 
-## プライバシー
+## Privacy
 
-- 画面の文字や内容は読みません。確認するのは、キーボードの位置と、前面のアプリの名前だけです。
-- アプリの名前は、直前のアプリを開くためにメモリ上だけで覚えます。保存も送信もしません。
-- インターネットの権限はありません。
-- 書き換えるシステム設定は、クイック設定のボタンで起動するときの、ユーザー補助の設定だけです。
+- EdgeSwipe does not read text or other content on the screen. It only checks where the keyboard is and which app is in front.
+- App names are kept in memory only, to open the previous app. They are never saved or sent.
+- It has no internet permission.
+- The only system settings it changes are the Accessibility settings, when you start it from the Quick Settings tile.
 
-## ビルド
+## Building
 
-Javaだけで書いていて、アプリに組み込む外部のライブラリはありません。Android SDK(API 36、Build Tools 36.0.0)、JDK 17、Pythonが必要です。今のところWindows用です。
+EdgeSwipe is written in plain Java and bundles no third-party libraries. You need the Android SDK (API 36, Build Tools 36.0.0), JDK 17 and Python. The build script currently supports Windows only.
 
-`ANDROID_SDK` と `ANDROID_JDK` にそれぞれの場所を設定し、`python build.py` を実行すると、テスト、ビルド、署名を行い、`out/edgeswipe.apk` を作ります。
+Set `ANDROID_SDK` and `ANDROID_JDK` to their locations and run `python build.py`. It runs the tests, builds and signs the app, and writes `out/edgeswipe.apk`.
 
-最初のビルドで、署名の鍵を `signing/` に作ります。更新版の署名に必要なので保管し、コミットしないでください。
+The first build creates a signing key in `signing/`. Keep it, because updates must be signed with the same key, and never commit it.
 
-## ライセンス
+## License
 
 [MIT](LICENSE)
