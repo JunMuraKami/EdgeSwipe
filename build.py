@@ -20,11 +20,14 @@ run(JDK / "bin/javac.exe", "-Xlint:all", "-encoding", "UTF-8", "--release", "17"
     *(APP / f"{name}.java" for name in ("Setting", "Gesture", "Config", "Zone", "Area", "Tracker", "AppHistory")), *ROOT.glob("test/**/*.java"))
 run(JDK / "bin/java.exe", "-cp", OUT / "test", "org.edgeswipe.BehaviorTest")
 run(BT / "aapt2.exe", "compile", "--dir", "res", "-o", OUT / "res.zip")
-run(BT / "aapt2.exe", "link", "-I", JAR, "--manifest", "AndroidManifest.xml", "--java", OUT / "gen",
+run(BT / "aapt2.exe", "link", "-I", JAR, "--manifest", "AndroidManifest.xml", "--java", OUT / "gen", "-A", "assets",
     "-o", OUT / "base.apk", OUT / "res.zip")
-run(JDK / "bin/javac.exe", "-Xlint:all,-deprecation,-options", "-encoding", "UTF-8", "--release", "17", "-classpath", JAR,
+# LSPosedのクラスは実行時に渡されるので、宣言だけでコンパイルし、APKには入れない
+run(JDK / "bin/javac.exe", "-encoding", "UTF-8", "--release", "17", "-d", OUT / "stubs", *ROOT.glob("stubs/**/*.java"))
+run(JDK / "bin/javac.exe", "-Xlint:all,-deprecation,-options", "-encoding", "UTF-8", "--release", "17",
+    "-classpath", f"{JAR}{os.pathsep}{OUT / 'stubs'}",
     "-d", OUT / "classes", *ROOT.glob("java/**/*.java"), *OUT.glob("gen/**/*.java"))
-run(BT / "d8.bat", "--release", "--min-api", "33", "--lib", JAR, "--output", OUT, *OUT.glob("classes/**/*.class"))
+run(BT / "d8.bat", "--release", "--min-api", "33", "--lib", JAR, "--classpath", OUT / "stubs", "--output", OUT, *OUT.glob("classes/**/*.class"))
 with zipfile.ZipFile(OUT / "base.apk", "a") as apk:
     apk.write(OUT / "classes.dex", "classes.dex", zipfile.ZIP_DEFLATED)
 run(BT / "zipalign.exe", "-f", "4", OUT / "base.apk", OUT / "aligned.apk")

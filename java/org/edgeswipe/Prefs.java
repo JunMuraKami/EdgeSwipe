@@ -19,6 +19,11 @@ final class Prefs {
         return s.clamp(prefs.getInt(s.name(), s.initial));
     }
 
+    /** モジュールが有効なときに、ナビゲーションバーを隠すか */
+    static final String HIDE_BAR = "HIDE_BAR";
+
+    static boolean hideBar(SharedPreferences prefs) { return prefs.getBoolean(HIDE_BAR, true); }
+
     static int action(SharedPreferences prefs, Gesture g) {
         return g.checked(prefs.getInt(g.name(), g.initial));
     }

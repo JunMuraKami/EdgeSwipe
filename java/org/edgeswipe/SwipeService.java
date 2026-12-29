@@ -42,6 +42,8 @@ public final class SwipeService extends AccessibilityService implements DisplayM
 
     private static SwipeService instance;
     private static boolean preview;
+    /** モジュールの状態が変わったときに設定画面を更新する */
+    private static Runnable statusListener;
     private SharedPreferences prefs;
     private Config config;
     private WindowManager windows;
@@ -49,6 +51,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     private KeyguardManager keyguard;
     private View[] zones;
     private HintView hint;
+    private NavBarLink navBar;
     private final AppHistory apps = new AppHistory();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable recheck;
@@ -68,6 +71,11 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         if (instance != null) instance.paintZones();
     }
 
+    static void setStatusListener(Runnable listener) { statusListener = listener; }
+
+    /** LSPosedモジュールとして動いているか */
+    boolean moduleReady() { return navBar != null && navBar.ready(); }
+
     private void paintZones() {
         for (View zone : zones) zone.setBackgroundColor(preview ? PREVIEW_COLOR : Color.TRANSPARENT);
     }
@@ -78,6 +86,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         for (Tracker tracker : trackers) tracker.configure(config);
         relayout();
         show(shown);
+        if (key == null || key.equals(Prefs.HIDE_BAR)) navBar.setHide(Prefs.hideBar(p));
     };
 
     void restart() { onServiceConnected(); }
@@ -113,6 +122,10 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         displays.registerDisplayListener(this, handler);
         show(!keyguard.isKeyguardLocked());
         instance = this;
+        if (navBar == null) {
+            navBar = new NavBarLink(this, handler, () -> { if (statusListener != null) statusListener.run(); });
+        }
+        navBar.setHide(Prefs.hideBar(prefs));
     }
 
     private View createZone(int index) {
@@ -277,13 +290,19 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     @Override public void onInterrupt() {}
 
     @Override public boolean onUnbind(Intent intent) {
-        stop();
+        close();
         return false;
     }
 
     @Override public void onDestroy() {
-        stop();
+        close();
         super.onDestroy();
+    }
+
+    private void close() {
+        stop();
+        if (navBar != null) navBar.close();
+        navBar = null;
     }
 
     private void stop() {

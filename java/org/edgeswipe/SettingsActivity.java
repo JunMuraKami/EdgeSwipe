@@ -1,5 +1,6 @@
 package org.edgeswipe;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -14,6 +15,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
@@ -65,6 +67,8 @@ public final class SettingsActivity extends Activity {
         slider(R.string.sideways_distance, R.string.unit_dp, Setting.BOTTOM_SIDE_DP);
         band(Zone.BOTTOM, R.string.position_horizontal);
 
+        navigationBar();
+
         button(R.string.reset, () -> new AlertDialog.Builder(this)
                 .setMessage(R.string.reset_question)
                 .setNegativeButton(android.R.string.cancel, null)
@@ -79,6 +83,7 @@ public final class SettingsActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         SwipeService.setPreview(true);
+        SwipeService.setStatusListener(this::refresh);
     }
 
     @Override protected void onResume() {
@@ -88,6 +93,7 @@ public final class SettingsActivity extends Activity {
 
     @Override protected void onStop() {
         SwipeService.setPreview(false);
+        SwipeService.setStatusListener(null);
         super.onStop();
     }
 
@@ -96,6 +102,24 @@ public final class SettingsActivity extends Activity {
         status.setText(on ? R.string.status_on : R.string.status_off);
         enable.setVisibility(on ? View.GONE : View.VISIBLE);
         for (Runnable r : refreshers) r.run();
+    }
+
+    @SuppressLint("UseSwitchCompatOrMaterialCode")
+    private void navigationBar() {
+        header(R.string.nav_bar);
+        Switch hide = new Switch(this);
+        hide.setText(R.string.hide_nav_bar);
+        hide.setMinHeight(dp(48));
+        hide.setOnClickListener(v -> prefs.edit().putBoolean(Prefs.HIDE_BAR, hide.isChecked()).apply());
+        list.addView(hide, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView note = text(R.string.module_off, 14);
+        refreshers.add(() -> {
+            boolean ready = SwipeService.running() != null && SwipeService.running().moduleReady();
+            hide.setEnabled(ready);
+            hide.setChecked(ready && Prefs.hideBar(prefs));
+            note.setText(ready ? R.string.module_on : R.string.module_off);
+        });
     }
 
     private void side(int title, Zone zone) {

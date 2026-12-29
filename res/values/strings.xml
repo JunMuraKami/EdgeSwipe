@@ -41,6 +41,14 @@
     <string name="unit_percent">%d%%</string>
     <string name="increase">%sを増やす</string>
     <string name="decrease">%sを減らす</string>
+    <string name="nav_bar">ナビゲーションバー</string>
+    <string name="hide_nav_bar">ナビゲーションバーを隠す</string>
+    <string name="module_on">EdgeSwipeが動いている間だけ隠します。止まると、数秒後にバーが戻ります。</string>
+    <string name="module_off">LSPosedモジュールとして動いていません。使うには、LSPosedでEdgeSwipeを有効にし、対象にシステムUIを選んで、端末を再起動してください。root権限が必要です。</string>
+    <string name="module_description">EdgeSwipeが動いている間、ナビゲーションバーを隠します</string>
+    <string-array name="module_scope">
+        <item>com.android.systemui</item>
+    </string-array>
     <string name="reset">初期値に戻す</string>
-    <string name="reset_question">左端・右端・下端の動作と感度を、すべて初期値に戻しますか?</string>
+    <string name="reset_question">左端・右端・下端の動作と感度などを、すべて初期値に戻しますか?</string>
 </resources>
