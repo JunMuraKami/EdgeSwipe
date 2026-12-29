@@ -17,7 +17,7 @@ shutil.rmtree(OUT, ignore_errors=True)
 # 判定と配置の計算はAndroidなしでコンパイルし、PC上でテストする
 APP = ROOT / "java/local/edgeswipe"
 run(JDK / "bin/javac.exe", "-Xlint:all", "-encoding", "UTF-8", "--release", "17", "-d", OUT / "test",
-    *(APP / f"{name}.java" for name in ("Setting", "Config", "Zone", "Area", "Tracker")), *ROOT.glob("test/**/*.java"))
+    *(APP / f"{name}.java" for name in ("Setting", "Config", "Zone", "Area", "Tracker", "AppHistory")), *ROOT.glob("test/**/*.java"))
 run(JDK / "bin/java.exe", "-cp", OUT / "test", "local.edgeswipe.BehaviorTest")
 run(BT / "aapt2.exe", "compile", "--dir", "res", "-o", OUT / "res.zip")
 run(BT / "aapt2.exe", "link", "-I", JAR, "--manifest", "AndroidManifest.xml", "--java", OUT / "gen",

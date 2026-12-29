@@ -52,14 +52,13 @@ public final class SettingsActivity extends Activity {
         enable = button(R.string.open_accessibility,
                 () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
-        zone(R.string.left, Zone.LEFT, R.string.position_vertical);
-        zone(R.string.right, Zone.RIGHT, R.string.position_vertical);
-        zone(R.string.bottom, Zone.BOTTOM, R.string.position_horizontal);
-
-        header(R.string.sensitivity);
-        slider(R.string.short_distance, R.string.unit_dp, Setting.SHORT_DP);
-        slider(R.string.long_distance, R.string.unit_dp, Setting.LONG_DP);
-        slider(R.string.hold_time, R.string.unit_ms, Setting.HOLD_MS);
+        side(R.string.left, Zone.LEFT, R.string.long_left);
+        side(R.string.right, Zone.RIGHT, R.string.long_right);
+        band(R.string.bottom, Zone.BOTTOM, R.string.position_horizontal);
+        slider(R.string.home_distance, R.string.unit_dp, Setting.BOTTOM_SHORT_DP);
+        slider(R.string.recents_distance, R.string.unit_dp, Setting.BOTTOM_LONG_DP);
+        slider(R.string.recents_hold, R.string.unit_ms, Setting.BOTTOM_HOLD_MS);
+        slider(R.string.switch_distance, R.string.unit_dp, Setting.BOTTOM_SIDE_DP);
 
         button(R.string.reset, () -> new AlertDialog.Builder(this)
                 .setMessage(R.string.reset_question)
@@ -94,7 +93,14 @@ public final class SettingsActivity extends Activity {
         for (Runnable r : refreshers) r.run();
     }
 
-    private void zone(int title, Zone zone, int positionLabel) {
+    private void side(int title, Zone zone, int longLabel) {
+        band(title, zone, R.string.position_vertical);
+        slider(R.string.back_distance, R.string.unit_dp, zone.shortDp);
+        slider(longLabel, R.string.unit_dp, zone.longDp);
+        slider(R.string.hold_time, R.string.unit_ms, zone.holdMs);
+    }
+
+    private void band(int title, Zone zone, int positionLabel) {
         header(title);
         slider(R.string.thickness, R.string.unit_px, zone.thickness);
         slider(R.string.length, R.string.unit_percent, zone.length);
@@ -137,7 +143,7 @@ public final class SettingsActivity extends Activity {
         refreshers.add(refresh);
     }
 
-    private int value(Setting setting) { return setting.clamp(prefs.getInt(setting.name(), setting.initial)); }
+    private int value(Setting setting) { return Prefs.value(prefs, setting); }
 
     private void save(Setting setting, int value, Runnable refresh) {
         prefs.edit().putInt(setting.name(), setting.clamp(value)).apply();

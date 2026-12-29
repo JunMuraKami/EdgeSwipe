@@ -16,10 +16,10 @@ final class Config {
 
     int get(Setting setting) { return values[setting.ordinal()]; }
 
-    int shortDp() { return get(Setting.SHORT_DP); }
+    int shortDp(Zone zone) { return get(zone.shortDp); }
 
     /** 短いスワイプの距離と重ならないようにした値 */
-    int longDp() { return Math.max(get(Setting.LONG_DP), shortDp() + MIN_GAP_DP); }
+    int longDp(Zone zone) { return Math.max(get(zone.longDp), shortDp(zone) + MIN_GAP_DP); }
 
-    int holdMs() { return get(Setting.HOLD_MS); }
+    int holdMs(Zone zone) { return get(zone.holdMs); }
 }

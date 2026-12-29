@@ -2,11 +2,15 @@ package local.edgeswipe;
 
 import android.accessibilityservice.AccessibilityService;
 import android.app.KeyguardManager;
+import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
@@ -16,6 +20,7 @@ import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -44,6 +49,7 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     private KeyguardManager keyguard;
     private View[] zones;
     private HintView hint;
+    private final AppHistory apps = new AppHistory();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable recheck;
     private final Area[] placed = new Area[ZONES.length];
@@ -127,7 +133,8 @@ public final class SwipeService extends AccessibilityService implements DisplayM
     private void onZoneTouch(int index, View view, MotionEvent e) {
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             Point size = displaySize();
-            hint.prepare(Area.hint(ZONES[index], e.getRawX(), e.getRawY(), size.x, size.y, density()));
+            hint.prepare(ZONES[index], Area.hint(ZONES[index], e.getRawX(), e.getRawY(), size.x, size.y, density()),
+                    e.getRawX(), e.getRawY());
         }
         handle(index, view, e.getActionMasked(), e.getRawX(), e.getRawY(), e.getEventTime());
     }
@@ -142,16 +149,49 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         if (tracker.pending) {
             // 指が止まるとイベントが来ないので、時間が来たら同じ位置で判定し直す
             recheck = () -> handle(index, view, MotionEvent.ACTION_MOVE, x, y, SystemClock.uptimeMillis());
-            handler.postDelayed(recheck, config.holdMs() + 5);
+            handler.postDelayed(recheck, config.holdMs(ZONES[index]) + 5);
         }
         if (tracker.hintAction == Zone.Action.NONE) {
             hint.hide();
         } else {
             if (hint.needsPlacing()) windows.updateViewLayout(hint, hintParams(hint.area()));
-            hint.show(tracker.hintAction, tracker.hintDepth, tracker.armed(), tracker.longPull());
+            hint.show(tracker);
         }
         if (tracker.haptic) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-        if (tracker.action != Zone.Action.NONE) performGlobalAction(tracker.action);
+        if (tracker.action == Zone.Action.PREVIOUS_APP) openPreviousApp();
+        else if (tracker.action != Zone.Action.NONE) performGlobalAction(tracker.action);
+    }
+
+    private void openPreviousApp() {
+        for (String name : apps.candidates()) {
+            Intent intent = getPackageManager().getLaunchIntentForPackage(name);
+            if (intent != null) {
+                try {
+                    startActivity(intent);
+                    return;
+                } catch (ActivityNotFoundException | SecurityException e) {
+                    Log.w("EdgeSwipe", "cannot open previous app", e);
+                }
+            }
+            apps.forget(name);
+        }
+    }
+
+    /** 前面に出たアプリの名前だけを覚える。 */
+    private void rememberApp(AccessibilityEvent event) {
+        if (event.getPackageName() == null || event.getClassName() == null) return;
+        String name = event.getPackageName().toString();
+        PackageManager packages = getPackageManager();
+        try {
+            // キーボードやダイアログを除き、アプリの画面が出たときだけ数える
+            packages.getActivityInfo(new ComponentName(name, event.getClassName().toString()), 0);
+        } catch (PackageManager.NameNotFoundException e) {
+            return;
+        }
+        ResolveInfo home = packages.resolveActivity(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+        if (home != null && name.equals(home.activityInfo.packageName)) apps.onHome();
+        else if (packages.getLaunchIntentForPackage(name) != null) apps.onApp(name);
     }
 
     private float density() { return getResources().getDisplayMetrics().density; }
@@ -208,9 +248,10 @@ public final class SwipeService extends AccessibilityService implements DisplayM
         if (!visible) hint.hide();
     }
 
-    /** キーボードの位置だけを調べる。画面の文字や部品は読まない。 */
+    /** キーボードの位置と、前面のアプリの名前だけを調べる。画面の文字や部品は読まない。 */
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (event.getEventType() != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return;
+        if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) rememberApp(event);
+        if (event.getEventType() != AccessibilityEvent.TYPE_WINDOWS_CHANGED || zones == null) return;
         int top = -1;
         Rect bounds = new Rect();
         for (AccessibilityWindowInfo window : getWindows()) {

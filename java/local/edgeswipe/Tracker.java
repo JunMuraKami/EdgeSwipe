@@ -19,10 +19,15 @@ final class Tracker {
     static final float HINT_AHEAD_DP = 64;
     /** アイコンの中心から領域の端までに残す余白(dp) */
     static final float HINT_MARGIN_DP = 32;
+    /** 下端で、指が止まっているとみなす動きの幅(dp) */
+    static final float STILL_DP = 8;
+    /** 下端で、縦の何倍以上横に動いたらアプリの切り替えとみなすか */
+    static final float SIDE_RATIO = 1.5f;
 
     private static final int NOTHING = 0;
     private static final int SHORT = 1;
     private static final int LONG = 2;
+    private static final int SIDE = 3;
 
     /** 今すぐ実行する動作。なければ Action.NONE。 */
     int action;
@@ -31,8 +36,10 @@ final class Tracker {
     boolean pending;
     /** 表示する動作。なければ Action.NONE。離したときに実行される動作と必ず一致させる。 */
     int hintAction;
-    /** 画面端からアイコンの中心まで(px) */
+    /** 下端のアイコンの、画面端から中心まで(px) */
     int hintDepth;
+    /** 左右の波の大きさ。1が標準で、引くほど大きくなるが途中から伸びにくくなる。 */
+    float waveScale;
 
     private final Zone zone;
     private Config config;
@@ -43,6 +50,9 @@ final class Tracker {
     private long longSince = -1;
     private long guardOpened = -1;
     private int selected;
+    private float stillX;
+    private float stillY;
+    private long stillSince;
 
     Tracker(Zone zone, Config config) {
         this.zone = zone;
@@ -64,6 +74,9 @@ final class Tracker {
                 active = true;
                 startX = x;
                 startY = y;
+                stillX = x;
+                stillY = y;
+                stillSince = now;
             }
             case MOVE -> {
                 if (active && !suppressed) update(x, y, now, density, fullscreen);
@@ -81,6 +94,7 @@ final class Tracker {
         action = hintAction = Zone.Action.NONE;
         haptic = pending = false;
         hintDepth = 0;
+        waveScale = 0;
     }
 
     private void reset() {
@@ -94,14 +108,15 @@ final class Tracker {
         update(x, y, now, density, fullscreen);
         boolean vibrate = haptic;
         if (selected == LONG && before != LONG) {
-            // 表示がまだ短い動作なら、離した瞬間に長い動作へ変えない
-            selected = SHORT;
+            // 表示がまだ別の動作なら、離した瞬間に長い動作へ変えない
+            selected = before == SIDE ? SIDE : SHORT;
             vibrate = before == NOTHING;
         }
         clearResult();
         haptic = vibrate;
         if (selected == SHORT) action = zone.shortAction;
         else if (selected == LONG) action = zone.longAction;
+        else if (selected == SIDE) action = Zone.Action.PREVIOUS_APP;
     }
 
     private void update(float x, float y, long now, float density, boolean fullscreen) {
@@ -116,24 +131,57 @@ final class Tracker {
             return;
         }
 
-        // 画面の内側へ引いた距離
-        float pulled = switch (zone) {
-            case LEFT -> dx;
-            case RIGHT -> -dx;
-            case BOTTOM -> -dy;
-        };
-        boolean far = pulled > config.longDp() * density;
+        if (zone == Zone.BOTTOM) updateBottom(x, y, dx, -dy, now, density);
+        else updateSide(zone == Zone.LEFT ? dx : -dx, now, density);
+    }
+
+    /** 左右: 引いた距離と、長い距離に達してからの時間で決める。 */
+    private void updateSide(float pulled, long now, float density) {
+        boolean far = pulled > config.longDp(zone) * density;
         if (far && longSince < 0) longSince = now;
         int next = NOTHING;
-        if (far && now - longSince > config.holdMs()) next = LONG;
-        else if (pulled > config.shortDp() * density) next = SHORT;
-
-        haptic = next != selected && next != NOTHING;
+        if (far && now - longSince > config.holdMs(zone)) next = LONG;
+        else if (pulled > config.shortDp(zone) * density) next = SHORT;
+        select(next);
         pending = far && next != LONG;
-        selected = next;
         if (pulled > HINT_FROM_DP * density) {
             hintAction = next == LONG ? zone.longAction : zone.shortAction;
-            hintDepth = (int) Math.min(pulled + HINT_AHEAD_DP * density, (Area.HINT_DEPTH_DP - HINT_MARGIN_DP) * density);
+            waveScale = damp(pulled / (2 * config.shortDp(zone) * density));
         }
+    }
+
+    /** 下端: 払えばホーム、引いて指を止めれば履歴、横になぞれば前のアプリ。 */
+    private void updateBottom(float x, float y, float dx, float pulled, long now, float density) {
+        if (Math.hypot(x - stillX, y - stillY) > STILL_DP * density) {
+            stillX = x;
+            stillY = y;
+            stillSince = now;
+        }
+        boolean far = pulled > config.longDp(zone) * density;
+        boolean sideways = !far && Math.abs(dx) > SIDE_RATIO * Math.abs(pulled);
+        int next = NOTHING;
+        // いったん履歴になったら、下へ戻すまで変えない
+        if (far && (selected == LONG || now - stillSince > config.holdMs(zone))) next = LONG;
+        else if (sideways) next = Math.abs(dx) > config.get(Setting.BOTTOM_SIDE_DP) * density ? SIDE : NOTHING;
+        else if (pulled > config.shortDp(zone) * density) next = SHORT;
+        select(next);
+        pending = far && next != LONG;
+        if (Math.max(pulled, sideways ? Math.abs(dx) : 0) > HINT_FROM_DP * density) {
+            hintAction = next == LONG ? zone.longAction : sideways ? Zone.Action.PREVIOUS_APP : zone.shortAction;
+            hintDepth = (int) Math.min(Math.max(pulled, 0) + HINT_AHEAD_DP * density,
+                    (Area.HINT_DEPTH_DP - HINT_MARGIN_DP) * density);
+        }
+    }
+
+    private void select(int next) {
+        haptic = next != selected && next != NOTHING;
+        selected = next;
+    }
+
+    /** 0.8までは引いた分だけ、その先は伸びにくくする。最大でも約1.13。 */
+    private static float damp(float value) {
+        if (value < 0.8f) return Math.max(0, value);
+        float t = Math.min((value - 0.8f) / 2, 1);
+        return 0.8f + t * (1 - t + t * t / 3);
     }
 }

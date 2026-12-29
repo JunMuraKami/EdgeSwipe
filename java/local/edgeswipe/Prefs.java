@@ -12,6 +12,11 @@ final class Prefs {
     }
 
     static Config load(SharedPreferences prefs) {
-        return new Config(s -> prefs.getInt(s.name(), s.initial));
+        return new Config(s -> value(prefs, s));
+    }
+
+    static int value(SharedPreferences prefs, Setting s) {
+        int fallback = s.oldName == null ? s.initial : prefs.getInt(s.oldName, s.initial);
+        return s.clamp(prefs.getInt(s.name(), fallback));
     }
 }

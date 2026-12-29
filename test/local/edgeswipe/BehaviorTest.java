@@ -18,6 +18,10 @@ public final class BehaviorTest {
         touchAreas();
         hintAreaStaysOnScreen();
         settingsTakeEffect();
+        zonesAreIndependent();
+        bottomNeedsPause();
+        bottomSideways();
+        appHistory();
         anySettingStaysSafe();
         System.out.println("tests OK: " + checks + " checks");
     }
@@ -49,7 +53,7 @@ public final class BehaviorTest {
         for (Zone zone : Zone.values()) {
             Tracker t = new Tracker(zone, INIT);
             equal(swipe(t, zone, 0, false, at(30, 10), at(100, 30)), expected[zone.ordinal()][0], zone + " short");
-            equal(swipe(t, zone, 1000, false, at(320, 60), at(330, 250)), expected[zone.ordinal()][1], zone + " long");
+            equal(swipe(t, zone, 1000, false, at(320, 60), at(325, 250)), expected[zone.ordinal()][1], zone + " long");
         }
     }
 
@@ -106,7 +110,7 @@ public final class BehaviorTest {
         touch(t, Zone.BOTTOM, Tracker.DOWN, 0, 0, false);
         touch(t, Zone.BOTTOM, Tracker.MOVE, 360, 10, false);
         equal(t.pending && t.hintAction == HOME, true, "待ち時間中はホーム");
-        touch(t, Zone.BOTTOM, Tracker.MOVE, 360, 10 + INIT.holdMs() + 5, false);
+        touch(t, Zone.BOTTOM, Tracker.MOVE, 360, 10 + INIT.holdMs(Zone.BOTTOM) + 5, false);
         equal(!t.pending && t.haptic && t.hintAction == RECENTS, true, "止めたままで履歴へ");
     }
 
@@ -148,7 +152,7 @@ public final class BehaviorTest {
 
     private static void settingsTakeEffect() {
         Tracker t = new Tracker(Zone.LEFT, INIT);
-        t.configure(with(Setting.SHORT_DP, 40, Setting.LONG_DP, 150, Setting.HOLD_MS, 300));
+        t.configure(with(Setting.LEFT_SHORT_DP, 40, Setting.LEFT_LONG_DP, 150, Setting.LEFT_HOLD_MS, 300));
         equal(swipe(t, Zone.LEFT, 0, false, at(120, 10)), NONE, "短い距離を伸ばす");
         equal(swipe(t, Zone.LEFT, 0, false, at(121, 10)), BACK, "短い距離ちょうど上");
         equal(swipe(t, Zone.LEFT, 0, false, at(450, 10), at(450, 999)), BACK, "長い距離を伸ばす");
@@ -156,7 +160,7 @@ public final class BehaviorTest {
         equal(swipe(t, Zone.LEFT, 0, false, at(451, 10), at(451, 311)), QUICK_SETTINGS, "待ち時間後");
         Area a = Area.touch(Zone.LEFT, with(Setting.LEFT_THICKNESS, 60, Setting.LEFT_LENGTH, 50, Setting.LEFT_POSITION, 0), 1200, 2670, 0, D);
         equal(a, new Area(0, 144, 60, 1191), "帯の変更");
-        equal(with(Setting.SHORT_DP, 80, Setting.LONG_DP, 60).longDp(), 100, "短い距離と長い距離の差");
+        equal(with(Setting.LEFT_SHORT_DP, 80, Setting.LEFT_LONG_DP, 60).longDp(Zone.LEFT), 100, "短い距離と長い距離の差");
         equal(with(Setting.LEFT_THICKNESS, 99999).get(Setting.LEFT_THICKNESS), 150, "上限");
         equal(with(Setting.LEFT_THICKNESS, -5).get(Setting.LEFT_THICKNESS), 8, "下限");
     }
@@ -174,8 +178,76 @@ public final class BehaviorTest {
                 Tracker t = new Tracker(zone, c);
                 touch(t, zone, Tracker.DOWN, 0, 0, false);
                 touch(t, zone, Tracker.MOVE, 20 + random.nextInt(1100), 10, false);
+                equal(t.waveScale >= 0 && t.waveScale < 1.17f, true, "波の大きさ");
                 equal(t.hintDepth <= (Area.HINT_DEPTH_DP - Tracker.HINT_MARGIN_DP) * D, true, "アイコンの位置");
             }
         }
+    }
+
+    private static void zonesAreIndependent() {
+        Config c = with(Setting.LEFT_SHORT_DP, 60, Setting.BOTTOM_SHORT_DP, 40);
+        int[] expected = {60, 24, 40};
+        for (Zone zone : Zone.values()) {
+            Tracker t = new Tracker(zone, c);
+            int limit = expected[zone.ordinal()] * 3;
+            equal(swipe(t, zone, 0, false, at(limit, 10)), NONE, zone + " 独立した感度の手前");
+            equal(swipe(t, zone, 0, false, at(limit + 1, 10)), zone.shortAction, zone + " 独立した感度の先");
+        }
+    }
+
+    private static void bottomNeedsPause() {
+        Tracker t = new Tracker(Zone.BOTTOM, INIT);
+        // ゆっくりでも動き続けて離せばホーム
+        long[][] moving = new long[30][];
+        for (int i = 0; i < moving.length; i++) moving[i] = at(30 + i * 30, 10 + i * 50);
+        equal(swipe(t, Zone.BOTTOM, 0, false, moving), HOME, "動き続ければホーム");
+        // 低い位置で止めても履歴にはならない
+        equal(swipe(t, Zone.BOTTOM, 0, false, at(200, 10), at(200, 900)), HOME, "低い位置で停止");
+        // 止めたあとに指が動いても、離すまで履歴のまま
+        equal(swipe(t, Zone.BOTTOM, 0, false, at(400, 10), at(405, 200), at(600, 220)), RECENTS, "履歴を保つ");
+        equal(swipe(t, Zone.BOTTOM, 0, false, at(400, 10), at(405, 200), at(20, 400)), NONE, "下へ戻して取り消し");
+    }
+
+    private static int slide(Tracker t, float dx, float up) {
+        t.onTouch(Tracker.DOWN, 600, 2660, 0, D, false);
+        t.onTouch(Tracker.MOVE, 600 + dx, 2660 - up, 30, D, false);
+        int shown = t.armed() ? t.hintAction : NONE;
+        t.onTouch(Tracker.UP, 600 + dx, 2660 - up, 40, D, false);
+        equal(t.action, shown, "横の表示と結果 " + dx + "," + up);
+        return t.action;
+    }
+
+    private static void bottomSideways() {
+        Tracker t = new Tracker(Zone.BOTTOM, INIT);
+        equal(slide(t, 145, 0), PREVIOUS_APP, "右へ48dp超え");
+        equal(slide(t, -145, 30), PREVIOUS_APP, "左へ、少し上げて");
+        equal(slide(t, 144, 0), NONE, "48dpちょうど");
+        equal(slide(t, 100, 200), HOME, "斜め上はホーム");
+        equal(slide(t, 145, 90), PREVIOUS_APP, "横が縦の1.5倍超え");
+        equal(slide(t, 900, 400), HOME, "高く上げたら切り替えない");
+        for (int dx = -600; dx <= 600; dx += 25) for (int up = -10; up < 700; up += 25) slide(t, dx, up);
+        Tracker left = new Tracker(Zone.LEFT, INIT);
+        left.onTouch(Tracker.DOWN, 5, 2000, 0, D, false);
+        left.onTouch(Tracker.MOVE, 5, 1500, 10, D, false);
+        left.onTouch(Tracker.UP, 5, 1500, 20, D, false);
+        equal(left.action, NONE, "左端では縦に動かしても何もしない");
+    }
+
+    private static void appHistory() {
+        AppHistory h = new AppHistory();
+        equal(h.candidates().isEmpty(), true, "履歴なし");
+        h.onApp("a");
+        equal(h.candidates().isEmpty(), true, "1つだけなら切り替え先なし");
+        h.onApp("b");
+        h.onApp("b");
+        equal(h.candidates(), java.util.List.of("a"), "直前のアプリ");
+        h.onApp("a");
+        equal(h.candidates(), java.util.List.of("b"), "行き来できる");
+        h.onHome();
+        equal(h.candidates(), java.util.List.of("a", "b"), "ホームからは最後のアプリ");
+        h.forget("a");
+        equal(h.candidates(), java.util.List.of("b"), "開けないアプリを外す");
+        for (int i = 0; i < 50; i++) h.onApp("x" + i);
+        equal(h.candidates().size(), 7, "件数の上限");
     }
 }
