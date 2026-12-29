@@ -1,6 +1,6 @@
 package org.edgeswipe;
 
-/** 設定画面で変えられる値。帯の初期値はFluidのバックアップ(2026-12-29)から読み取ったもの。 */
+/** 設定画面で変えられる値と、その範囲・初期値。 */
 enum Setting {
     LEFT_THICKNESS(8, 150, 1, 47),
     LEFT_LENGTH(10, 100, 1, 46),

@@ -9,7 +9,7 @@ public final class BehaviorTest {
     private static int checks;
 
     public static void main(String[] args) {
-        actionsMatchBackup();
+        defaultActions();
         thresholds();
         cancelAndStrayEvents();
         fullscreenNeedsSecondSwipe();
@@ -50,7 +50,7 @@ public final class BehaviorTest {
 
     private static long[] at(long pulled, long ms) { return new long[] {pulled, ms}; }
 
-    private static void actionsMatchBackup() {
+    private static void defaultActions() {
         int[][] expected = {{BACK, QUICK_SETTINGS}, {BACK, NOTIFICATIONS}, {HOME, RECENTS}};
         for (Zone zone : Zone.values()) {
             Tracker t = new Tracker(zone, INIT);
@@ -117,7 +117,7 @@ public final class BehaviorTest {
     }
 
     private static void touchAreas() {
-        // Xiaomi 15で実測したFluidの帯(1200x2670、密度3.25)
+        // 1200x2670、密度3.25の画面での初期位置
         equal(Area.touch(Zone.LEFT, INIT, 1200, 2670, 0, 3.25f), new Area(0, 1430, 47, 1084), "左");
         equal(Area.touch(Zone.RIGHT, INIT, 1200, 2670, 0, 3.25f), new Area(1179, 1241, 21, 1273), "右");
         equal(Area.touch(Zone.BOTTOM, INIT, 1200, 2670, 0, 3.25f), new Area(78, 2638, 1044, 32), "下");
