@@ -246,6 +246,7 @@ public final class SettingsActivity extends Activity {
 
     private Button button(int text, Runnable action) {
         Button view = new Button(this);
+        view.setAllCaps(false);
         view.setText(text);
         view.setOnClickListener(v -> action.run());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(

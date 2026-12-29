@@ -1,5 +1,6 @@
 """テスト、APKの作成と署名をまとめて行う。使い方: python build.py"""
-import os, pathlib, secrets, shutil, subprocess, zipfile
+import os, pathlib, re, secrets, shutil, subprocess, zipfile
+import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SDK = pathlib.Path(os.environ.get("ANDROID_SDK", "X:/tools/sdk"))
@@ -12,6 +13,13 @@ env = dict(os.environ, JAVA_HOME=str(JDK))
 def run(*args):
     subprocess.run([str(a) for a in args], check=True, cwd=ROOT, env=env)
 
+def strings(folder):
+    """翻訳する文言を、名前と%の記号の組で返す"""
+    return {s.get("name"): sorted(re.findall(r"%[\d$]*[a-z%]", s.text)) for s in ET.parse(ROOT / f"res/{folder}/strings.xml").iter("string")
+            if s.get("translatable") != "false"}
+
+if strings("values") != strings("values-ja"):
+    raise SystemExit("英語と日本語の文言がそろっていません")
 shutil.rmtree(OUT, ignore_errors=True)
 (OUT / "classes").mkdir(parents=True)
 # 判定と配置の計算はAndroidなしでコンパイルし、PC上でテストする

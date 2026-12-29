@@ -1,54 +1,54 @@
 <resources>
-    <string name="app_name">EdgeSwipe</string>
-    <string name="description">画面の端からのスワイプで、戻る、ホーム、最近のアプリ、通知、クイック設定、画面ロックなどを操作します。画面の文字や内容は読み取らず、キーボードの位置と、前面のアプリの名前だけを確認します。</string>
-    <string name="tile_on">動作中</string>
-    <string name="tile_off">停止中・タップで起動</string>
-    <string name="status_on">動作中です。色の付いた帯がスワイプに反応します。</string>
-    <string name="status_off">停止中です。ユーザー補助でEdgeSwipeをオンにしてください。</string>
-    <string name="open_accessibility">ユーザー補助を開く</string>
-    <string name="left">左端</string>
-    <string name="right">右端</string>
-    <string name="bottom">下端</string>
-    <string name="thickness">太さ</string>
-    <string name="length">長さ</string>
-    <string name="position_vertical">高さの位置(0が上、100が下)</string>
-    <string name="position_horizontal">横の位置(0が左、100が右)</string>
-    <string name="gesture_note">「なし」にしたジェスチャーは動きません。1つの端をすべて「なし」にすると、その端の帯が消えます。</string>
-    <string name="short_swipe">短いスワイプ</string>
-    <string name="long_swipe">長く引く</string>
-    <string name="flick">上に払う</string>
-    <string name="pause">引き上げて指を止める</string>
-    <string name="sideways">左右になぞる</string>
-    <string name="action_none">なし</string>
-    <string name="action_home">ホーム</string>
-    <string name="action_back">戻る</string>
-    <string name="action_recents">最近のアプリ</string>
-    <string name="action_previous_app">直前のアプリ</string>
-    <string name="action_notifications">通知を表示</string>
-    <string name="action_quick_settings">クイック設定を表示</string>
-    <string name="action_lock_screen">画面をロック</string>
-    <string name="short_distance">短いスワイプの距離(小さいほど敏感)</string>
-    <string name="long_distance">長く引く距離</string>
-    <string name="hold_time">その距離で待つ時間</string>
-    <string name="flick_distance">上に払う距離(小さいほど敏感)</string>
-    <string name="pause_distance">指を止める高さ</string>
-    <string name="pause_time">指を止める時間</string>
-    <string name="sideways_distance">左右になぞる距離</string>
-    <string name="value">%1$s: %2$s</string>
-    <string name="unit_px">%dpx</string>
-    <string name="unit_dp">%ddp</string>
-    <string name="unit_ms">%dミリ秒</string>
-    <string name="unit_percent">%d%%</string>
-    <string name="increase">%sを増やす</string>
-    <string name="decrease">%sを減らす</string>
-    <string name="nav_bar">ナビゲーションバー</string>
-    <string name="hide_nav_bar">ナビゲーションバーを隠す</string>
-    <string name="module_on">EdgeSwipeが動いている間だけ隠します。止まると、数秒後にバーが戻ります。</string>
-    <string name="module_off">LSPosedモジュールとして動いていません。使うには、LSPosedでEdgeSwipeを有効にし、対象にシステムUIを選んで、端末を再起動してください。root権限が必要です。</string>
-    <string name="module_description">EdgeSwipeが動いている間、ナビゲーションバーを隠します</string>
-    <string-array name="module_scope">
+    <string name="app_name" translatable="false">EdgeSwipe</string>
+    <string name="description">Swipe from the edges of the screen to go back, go home, open recent apps, notifications or Quick Settings, lock the screen and more. EdgeSwipe does not read text or other content on the screen. It only checks where the keyboard is and which app is in front.</string>
+    <string name="tile_on">On</string>
+    <string name="tile_off">Off. Tap to start</string>
+    <string name="status_on">EdgeSwipe is on. The colored areas respond to swipes.</string>
+    <string name="status_off">EdgeSwipe is off. Turn it on in Accessibility settings.</string>
+    <string name="open_accessibility">Open Accessibility settings</string>
+    <string name="left">Left edge</string>
+    <string name="right">Right edge</string>
+    <string name="bottom">Bottom edge</string>
+    <string name="thickness">Thickness</string>
+    <string name="length">Length</string>
+    <string name="position_vertical">Vertical position (0 is top, 100 is bottom)</string>
+    <string name="position_horizontal">Horizontal position (0 is left, 100 is right)</string>
+    <string name="gesture_note">Gestures set to None do nothing. If every gesture on an edge is set to None, its swipe area is removed.</string>
+    <string name="short_swipe">Short swipe</string>
+    <string name="long_swipe">Long swipe</string>
+    <string name="flick">Flick up</string>
+    <string name="pause">Pull up and hold</string>
+    <string name="sideways">Swipe sideways</string>
+    <string name="action_none">None</string>
+    <string name="action_home">Home</string>
+    <string name="action_back">Back</string>
+    <string name="action_recents">Recent apps</string>
+    <string name="action_previous_app">Previous app</string>
+    <string name="action_notifications">Show notifications</string>
+    <string name="action_quick_settings">Show Quick Settings</string>
+    <string name="action_lock_screen">Lock screen</string>
+    <string name="short_distance">Short swipe distance (lower is more sensitive)</string>
+    <string name="long_distance">Long swipe distance</string>
+    <string name="hold_time">Hold time at that distance</string>
+    <string name="flick_distance">Flick distance (lower is more sensitive)</string>
+    <string name="pause_distance">Height to hold at</string>
+    <string name="pause_time">Hold time</string>
+    <string name="sideways_distance">Sideways swipe distance</string>
+    <string name="value" translatable="false">%1$s: %2$s</string>
+    <string name="unit_px" translatable="false">%dpx</string>
+    <string name="unit_dp" translatable="false">%ddp</string>
+    <string name="unit_ms">%d ms</string>
+    <string name="unit_percent" translatable="false">%d%%</string>
+    <string name="increase">Increase: %s</string>
+    <string name="decrease">Decrease: %s</string>
+    <string name="nav_bar">Navigation bar</string>
+    <string name="hide_nav_bar">Hide the navigation bar</string>
+    <string name="module_on">The bar is hidden only while EdgeSwipe is running. If EdgeSwipe stops, the bar comes back after a few seconds.</string>
+    <string name="module_off">Not running as an LSPosed module. To use this, enable EdgeSwipe in LSPosed, select System UI as its scope and reboot the device. Root is required.</string>
+    <string name="module_description">Hides the navigation bar while EdgeSwipe is running</string>
+    <string-array name="module_scope" translatable="false">
         <item>com.android.systemui</item>
     </string-array>
-    <string name="reset">初期値に戻す</string>
-    <string name="reset_question">左端・右端・下端の動作と感度などを、すべて初期値に戻しますか?</string>
+    <string name="reset">Reset to defaults</string>
+    <string name="reset_question">Reset all actions, sensitivity and swipe areas for the left, right and bottom edges?</string>
 </resources>

@@ -5,7 +5,7 @@
 A small Android app for going back, going home, opening recent apps and more by swiping from the left, right and bottom edges of the screen.
 When enabled in LSPosed, it can also hide the navigation bar.
 
-The app itself is currently in Japanese only. Japanese labels are shown in parentheses where you need them.
+The app is available in English and Japanese, and follows the device language.
 
 ## Why
 
@@ -49,12 +49,12 @@ Make sure the swipes work before you set this up.
 
 1. Enable EdgeSwipe in LSPosed and select System UI (`com.android.systemui`) as its scope.
 2. Reboot the device.
-3. Check that the bar is gone. You can switch it on or off at any time with "Hide the navigation bar" (ナビゲーションバーを隠す) in EdgeSwipe's settings.
+3. Check that the bar is gone. You can switch it on or off at any time with "Hide the navigation bar" in EdgeSwipe's settings.
 
 - The bar is hidden only while EdgeSwipe is running. If EdgeSwipe stops, the bar comes back after a few seconds.
 - If another module is already hiding the bar, disable that module first.
 - On System UI versions that are not supported, the bar simply stays as it was.
-- You can also keep the bar. If swipes from the bottom edge get in the way of its buttons, set every bottom-edge action to "None" (なし) in the settings.
+- You can also keep the bar. If swipes from the bottom edge get in the way of its buttons, set every bottom-edge action to "None" in the settings.
 
 **How it works**
 
@@ -85,7 +85,7 @@ These are the default actions:
 
 Open the app, or touch and hold the Quick Settings tile. While the settings screen is open, the areas that respond to swipes are shown in color.
 
-- **Actions:** assign None, Home, Back, Recent apps, Previous app, Notifications, Quick Settings or Lock screen to each gesture.
+- **Actions:** assign None, Home, Back, Recent apps, Previous app, Show notifications, Show Quick Settings or Lock screen to each gesture.
 - **Sensitivity:** set the swipe distance and time separately for the left, right and bottom edges.
 - **Swipe areas:** set the thickness, length and position separately for each edge. If every action on an edge is set to None, its swipe area is removed.
 
