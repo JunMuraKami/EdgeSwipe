@@ -179,7 +179,6 @@ public final class BehaviorTest {
                 touch(t, zone, Tracker.DOWN, 0, 0, false);
                 touch(t, zone, Tracker.MOVE, 20 + random.nextInt(1100), 10, false);
                 equal(t.waveScale >= 0 && t.waveScale < 1.17f, true, "波の大きさ");
-                equal(t.hintDepth <= (Area.HINT_DEPTH_DP - Tracker.HINT_MARGIN_DP) * D, true, "アイコンの位置");
             }
         }
     }

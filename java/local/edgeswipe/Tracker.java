@@ -14,11 +14,8 @@ final class Tracker {
     /** 全画面表示中は1回目を無視し、この時間内(ms)の次のスワイプで動作させる。 */
     static final float GUARD_DP = 16;
     static final long GUARD_WINDOW_MS = 2500;
-    /** アイコンを出し始める距離と、指からアイコンの中心までの距離(dp) */
+    /** 波を出し始める距離(dp) */
     static final float HINT_FROM_DP = 8;
-    static final float HINT_AHEAD_DP = 64;
-    /** アイコンの中心から領域の端までに残す余白(dp) */
-    static final float HINT_MARGIN_DP = 32;
     /** 下端で、指が止まっているとみなす動きの幅(dp) */
     static final float STILL_DP = 8;
     /** 下端で、縦の何倍以上横に動いたらアプリの切り替えとみなすか */
@@ -36,9 +33,7 @@ final class Tracker {
     boolean pending;
     /** 表示する動作。なければ Action.NONE。離したときに実行される動作と必ず一致させる。 */
     int hintAction;
-    /** 下端のアイコンの、画面端から中心まで(px) */
-    int hintDepth;
-    /** 左右の波の大きさ。1が標準で、引くほど大きくなるが途中から伸びにくくなる。 */
+    /** 波の大きさ。1が標準で、引くほど大きくなるが途中から伸びにくくなる。 */
     float waveScale;
 
     private final Zone zone;
@@ -93,7 +88,6 @@ final class Tracker {
     private void clearResult() {
         action = hintAction = Zone.Action.NONE;
         haptic = pending = false;
-        hintDepth = 0;
         waveScale = 0;
     }
 
@@ -166,10 +160,11 @@ final class Tracker {
         else if (pulled > config.shortDp(zone) * density) next = SHORT;
         select(next);
         pending = far && next != LONG;
-        if (Math.max(pulled, sideways ? Math.abs(dx) : 0) > HINT_FROM_DP * density) {
+        float moved = Math.max(pulled, sideways ? Math.abs(dx) : 0);
+        if (moved > HINT_FROM_DP * density) {
             hintAction = next == LONG ? zone.longAction : sideways ? Zone.Action.PREVIOUS_APP : zone.shortAction;
-            hintDepth = (int) Math.min(Math.max(pulled, 0) + HINT_AHEAD_DP * density,
-                    (Area.HINT_DEPTH_DP - HINT_MARGIN_DP) * density);
+            float full = sideways ? config.get(Setting.BOTTOM_SIDE_DP) : config.shortDp(zone);
+            waveScale = damp(moved / (2 * full * density));
         }
     }
 

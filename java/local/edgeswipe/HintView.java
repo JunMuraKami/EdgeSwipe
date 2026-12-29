@@ -8,20 +8,19 @@ import android.graphics.Path;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
-import android.view.animation.OvershootInterpolator;
 
 /**
- * 指を離すと何が起きるかを見せる。左右は端から伸びる波、下端は丸いアイコン。
+ * 指を離すと何が起きるかを、端から伸びる波とアイコンで見せる。
  * 何を見せるかは Tracker が決める。
  */
 final class HintView extends View {
     private static final int DARK = 0xFF202124;
     private static final int BLUE = 0xFF1A73E8;
-    private static final float WAVE_WIDTH_DP = 28;
+    private static final float SIDE_DEPTH_DP = 28;
+    private static final float BOTTOM_DEPTH_DP = 48;
     private static final float WAVE_LONG_SCALE = 1.17f;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arrow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path wave = new Path();
     private final Path chevron = new Path();
@@ -32,10 +31,9 @@ final class HintView extends View {
     private final Drawable previousApp;
     private final float density;
     /** 表示する動作が変わったときに0から1へ進む。 */
-    private final ValueAnimator change = ValueAnimator.ofFloat(0f, 1f);
+    private final ValueAnimator change = ValueAnimator.ofFloat(0f, 1f).setDuration(100);
     /** 離したときに1から0へ進む。 */
     private final ValueAnimator leave = ValueAnimator.ofFloat(1f, 0f).setDuration(110);
-    private final OvershootInterpolator overshoot = new OvershootInterpolator(3f);
 
     private Zone zone = Zone.BOTTOM;
     private Area area;
@@ -43,7 +41,6 @@ final class HintView extends View {
     private boolean needsPlacing;
     private boolean showing;
     private int action;
-    private int depth;
     private float scale;
     private boolean armed;
     private boolean longPull;
@@ -56,9 +53,6 @@ final class HintView extends View {
         notifications = context.getDrawable(R.drawable.notifications);
         quickSettings = context.getDrawable(R.drawable.quick_settings);
         previousApp = context.getDrawable(R.drawable.previous_app);
-        ring.setStyle(Paint.Style.STROKE);
-        ring.setStrokeWidth(density);
-        ring.setColor(0xFFFFFFFF);
         arrow.setStyle(Paint.Style.STROKE);
         arrow.setStrokeWidth(2.5f * density);
         arrow.setStrokeCap(Paint.Cap.ROUND);
@@ -83,7 +77,7 @@ final class HintView extends View {
         this.zone = zone;
         this.area = area;
         if (zone == Zone.BOTTOM) {
-            // 画面の角でも丸が切れないようにする
+            // 画面の角でもアイコンが切れないようにする
             float margin = 32 * density;
             center = Math.max(margin, Math.min(area.w() - margin, x - area.x()));
         } else {
@@ -101,14 +95,12 @@ final class HintView extends View {
 
     void show(Tracker tracker) {
         if (tracker.armed() && (!armed || tracker.hintAction != action)) {
-            change.setDuration(zone == Zone.BOTTOM ? 160 : 100);
             change.start();
         }
         needsPlacing = false;
         showing = true;
         leave.cancel();
         action = tracker.hintAction;
-        depth = tracker.hintDepth;
         scale = tracker.waveScale;
         armed = tracker.armed();
         longPull = tracker.longPull();
@@ -124,26 +116,27 @@ final class HintView extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         if (action == Zone.Action.NONE) return;
+        boolean bottom = zone == Zone.BOTTOM;
         float changed = change.isRunning() ? (float) change.getAnimatedValue() : 1f;
         float remaining = showing ? 1f : (float) leave.getAnimatedValue();
-        if (zone == Zone.BOTTOM) drawBubble(canvas, changed, remaining);
-        else drawWave(canvas, changed, remaining);
-    }
-
-    private void drawWave(Canvas canvas, float changed, float remaining) {
         float size = longPull ? scale + (WAVE_LONG_SCALE - scale) * changed : scale;
-        float width = WAVE_WIDTH_DP * density * size * remaining;
-        float half = Area.WAVE_HEIGHT_DP * density / 2;
+        float depth = (bottom ? BOTTOM_DEPTH_DP : SIDE_DEPTH_DP) * density * size * remaining;
+        float reach = Area.WAVE_LENGTH_DP * density / 2;
 
         canvas.save();
-        // 左端用に描き、右端では左右を反転する
+        // 左端用に描き、右端では反転、下端では回転する
         if (zone == Zone.RIGHT) canvas.scale(-1, 1, getWidth() / 2f, 0);
+        if (bottom) {
+            canvas.translate(0, getHeight());
+            canvas.rotate(-90);
+        }
         wave.rewind();
-        wave.moveTo(0, center - half);
-        wave.cubicTo(0, center - half * 0.55f, width, center - half * 0.45f, width, center);
-        wave.cubicTo(width, center + half * 0.45f, 0, center + half * 0.55f, 0, center + half);
+        wave.moveTo(0, center - reach);
+        wave.cubicTo(0, center - reach * 0.55f, depth, center - reach * 0.45f, depth, center);
+        wave.cubicTo(depth, center + reach * 0.45f, 0, center + reach * 0.55f, 0, center + reach);
         wave.close();
-        fill.setColor(DARK);
+        // 下端では、履歴に切り替わったことを色でも示す
+        fill.setColor(bottom && longPull ? BLUE : DARK);
         fill.setAlpha(215);
         canvas.drawPath(wave, fill);
         canvas.restore();
@@ -151,9 +144,12 @@ final class HintView extends View {
         // 矢印やアイコンは、離すと実行される間だけ出す
         if (!armed) return;
         int alpha = Math.round(255 * changed * remaining * remaining);
-        float x = zone == Zone.LEFT ? width / 2 : getWidth() - width / 2;
-        if (longPull) {
-            drawIcon(canvas, icon(), x, center, 9 * density * (0.6f + 0.4f * changed), alpha);
+        float x = bottom ? center : zone == Zone.LEFT ? depth / 2 : getWidth() - depth / 2;
+        float y = bottom ? getHeight() - depth / 2 : center;
+        if (bottom || longPull) {
+            // 波からはみ出さない大きさにする
+            float half = bottom ? Math.min(12 * density, depth * 0.36f) : 9 * density;
+            drawIcon(canvas, icon(), x, y, half * (0.6f + 0.4f * changed), alpha);
         } else {
             float w = 3 * density;
             float h = 6 * density;
@@ -164,19 +160,6 @@ final class HintView extends View {
             arrow.setAlpha(alpha);
             canvas.drawPath(chevron, arrow);
         }
-    }
-
-    private void drawBubble(Canvas canvas, float changed, float remaining) {
-        float y = getHeight() - depth;
-        float strength = (armed ? 1f : 0.45f) * remaining;
-        float size = armed ? 0.75f + 0.25f * overshoot.getInterpolation(changed) : 0.75f;
-        float radius = 24 * density * size;
-        fill.setColor(longPull ? BLUE : DARK);
-        fill.setAlpha(Math.round(235 * strength));
-        ring.setAlpha(Math.round(110 * strength));
-        canvas.drawCircle(center, y, radius, fill);
-        canvas.drawCircle(center, y, radius, ring);
-        drawIcon(canvas, icon(), center, y, 13 * density * size, Math.round(255 * strength));
     }
 
     private Drawable icon() {
