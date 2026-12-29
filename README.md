@@ -11,9 +11,21 @@ EdgeSwipeは、好きなランチャーを使ったまま、スワイプでの�
 
 ## 動作環境
 
-- **Android:** 13以上
-- **root権限とLSPosed:** ナビゲーションバーを隠す場合だけ必要です。スワイプでの操作だけなら、いりません。
-- **動作を確認した端末:** Xiaomi 15(HyperOS 3、Android 16)だけです。HyperOS以外で使えるかどうかは分かりません。
+**スワイプでの操作**
+
+- Android 13以上。root権限は不要です。
+
+**ナビゲーションバーを隠す場合**
+
+上に加えて、次の3つが必要です。
+
+1. **root化した端末:** MagiskやKernelSUなどでroot化したもの。
+2. **Zygisk:** Magiskの内蔵機能か、Zygisk Nextなどのモジュール。
+3. **Xposedフレームワーク:** [LSPosed](https://github.com/LSPosed/LSPosed)、または同じようにZygiskで動く[Vector](https://github.com/JingMatrix/Vector)。以下では、まとめてLSPosedと呼びます。
+
+**動作を確認した環境**
+
+Xiaomi 15(HyperOS 3、Android 16)、Magisk、Zygisk Next、Vector 2.2の組み合わせだけです。HyperOS以外で使えるかどうかは分かりません。
 
 ## 使い方
 
