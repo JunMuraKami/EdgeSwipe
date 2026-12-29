@@ -4,9 +4,10 @@ package local.edgeswipe;
 record Area(int x, int y, int w, int h) {
     /** 波の端に沿った長さ(dp) */
     static final float WAVE_LENGTH_DP = 286;
+    static final float BOTTOM_WAVE_LENGTH_DP = 160;
     /** 波を描く領域の、端からの奥行き(dp)。波が一番伸びたときより大きくする。 */
     static final float WAVE_DEPTH_DP = 40;
-    static final float BOTTOM_WAVE_DEPTH_DP = 60;
+    static final float BOTTOM_WAVE_DEPTH_DP = 40;
 
     /** 反応する帯。`keyboard` は画面下から隠れている高さで、左右の帯はその上に収める。 */
     static Area touch(Zone zone, Config config, int w, int h, int keyboard, float density) {
@@ -35,13 +36,12 @@ record Area(int x, int y, int w, int h) {
 
     /** 操作中のアイコンを描く領域。触れた位置に合わせ、画面からはみ出さないようにする。 */
     static Area hint(Zone zone, float x, float y, int w, int h, float density) {
-        int length = (int) (WAVE_LENGTH_DP * density);
         if (zone == Zone.BOTTOM) {
-            int width = Math.min(length, w);
+            int width = Math.min((int) (BOTTOM_WAVE_LENGTH_DP * density), w);
             int depth = Math.min((int) (BOTTOM_WAVE_DEPTH_DP * density), h);
             return new Area(along(x, width, w), h - depth, width, depth);
         }
-        int height = Math.min(length, h);
+        int height = Math.min((int) (WAVE_LENGTH_DP * density), h);
         int depth = Math.min((int) (WAVE_DEPTH_DP * density), w);
         return new Area(zone == Zone.LEFT ? 0 : w - depth, along(y, height, h), depth, height);
     }

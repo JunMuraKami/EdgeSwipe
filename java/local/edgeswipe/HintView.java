@@ -17,7 +17,7 @@ final class HintView extends View {
     private static final int DARK = 0xFF202124;
     private static final int BLUE = 0xFF1A73E8;
     private static final float SIDE_DEPTH_DP = 28;
-    private static final float BOTTOM_DEPTH_DP = 48;
+    private static final float BOTTOM_DEPTH_DP = 32;
     private static final float WAVE_LONG_SCALE = 1.17f;
 
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -101,7 +101,8 @@ final class HintView extends View {
         showing = true;
         leave.cancel();
         action = tracker.hintAction;
-        scale = tracker.waveScale;
+        // 下端の波は低いので、早めに伸ばしてアイコンが入る高さにする
+        scale = zone == Zone.BOTTOM ? (float) Math.sqrt(tracker.waveScale) : tracker.waveScale;
         armed = tracker.armed();
         longPull = tracker.longPull();
         setVisibility(VISIBLE);
@@ -121,7 +122,7 @@ final class HintView extends View {
         float remaining = showing ? 1f : (float) leave.getAnimatedValue();
         float size = longPull ? scale + (WAVE_LONG_SCALE - scale) * changed : scale;
         float depth = (bottom ? BOTTOM_DEPTH_DP : SIDE_DEPTH_DP) * density * size * remaining;
-        float reach = Area.WAVE_LENGTH_DP * density / 2;
+        float reach = (bottom ? Area.BOTTOM_WAVE_LENGTH_DP : Area.WAVE_LENGTH_DP) * density / 2;
 
         canvas.save();
         // 左端用に描き、右端では反転、下端では回転する
@@ -148,7 +149,7 @@ final class HintView extends View {
         float y = bottom ? getHeight() - depth / 2 : center;
         if (bottom || longPull) {
             // 波からはみ出さない大きさにする
-            float half = bottom ? Math.min(12 * density, depth * 0.36f) : 9 * density;
+            float half = bottom ? Math.min(11 * density, depth * 0.36f) : 9 * density;
             drawIcon(canvas, icon(), x, y, half * (0.6f + 0.4f * changed), alpha);
         } else {
             float w = 3 * density;
